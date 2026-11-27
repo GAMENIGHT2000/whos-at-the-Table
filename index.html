@@ -1,395 +1,112 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Who's at the Table?</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who's at the Table?</title><style>
+*{box-sizing:border-box}body{margin:0;background:#141e1b;color:#f5eedf;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font: bold clamp(38px,8vw,70px) Georgia;margin:20px 0}h2{font: bold 25px Georgia}small,p{color:#c5cfc5;line-height:1.6}.hero{padding:45px 24px;background:linear-gradient(130deg,#344d3b,#202d27);border:1px solid #66745a;border-radius:22px;margin:24px 0}.eyebrow{color:#e6bd76;letter-spacing:2px;font-size:12px;font-weight:bold}section{background:#202b26;border:1px solid #3c4b40;border-radius:16px;padding:22px;margin:16px 0}button{background:#e6bd76;color:#17211b;border:0;border-radius:10px;padding:13px 18px;font:600 15px system-ui;cursor:pointer}button.secondary{background:#34463a;color:#fff}button:disabled{opacity:.5;cursor:default}input{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;padding:13px;border-radius:8px;margin:6px 0 12px;font:inherit}label{display:block} .actions{display:flex;gap:10px;flex-wrap:wrap}#status{white-space:pre-wrap;overflow-wrap:anywhere}footer{text-align:center;color:#a4b0a4;margin:32px 0}[hidden]{display:none!important}button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
 
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#141e1b;color:#f5eedf;font:16px system-ui,sans-serif}
-main{max-width:760px;margin:auto;padding:24px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font:bold clamp(38px,8vw,70px) Georgia;margin:20px 0}
-h2{font:bold 25px Georgia}
-small,p{color:#c5cfc5;line-height:1.6}
-.hero{padding:45px 24px;background:linear-gradient(130deg,#344d3b,#202d27);border:1px solid #66745a;border-radius:22px;margin:24px 0}
-.eyebrow{color:#e6bd76;letter-spacing:2px;font-size:12px;font-weight:bold}
-section{background:#202b26;border:1px solid #3c4b40;border-radius:16px;padding:22px;margin:16px 0}
-button{background:#e6bd76;color:#17211b;border:0;border-radius:10px;padding:13px 18px;font:600 15px system-ui;cursor:pointer}
-button.secondary{background:#34463a;color:#fff}
-button:disabled{opacity:.5;cursor:default}
-input{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;padding:13px;border-radius:8px;margin:6px 0 12px;font:inherit}
-label{display:block}
-.actions{display:flex;gap:10px;flex-wrap:wrap}
-#status{white-space:pre-wrap;overflow-wrap:anywhere}
-footer{text-align:center;color:#a4b0a4;margin:32px 0}
-[hidden]{display:none!important}
-button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
-</style>
-</head>
-
-<body>
-<main>
-
-<header>
-<strong>🎲 WHO'S AT THE TABLE?</strong>
-<button id="topLogin">Sign in</button>
-<button id="logout" hidden>Sign out</button>
-</header>
-
-<div class="hero">
-<div class="eyebrow">EST. 2006 · NORTH CAROLINA</div>
-<h1>There's always room at the table.</h1>
-<p>Find your next game night, meet fellow board gamers, and join our community.</p>
-</div>
-
-<section>
-<h2>Upcoming events</h2>
-<p>Our upcoming event calendar will appear here once connected.</p>
-</section>
-
-<section>
-<h2>Join our Discord</h2>
-<p>Connect with the group, talk games, and plan your next meetup.</p>
-<button disabled>Discord link coming soon</button>
-</section>
-
-<section id="login" hidden>
-<h2>Member sign-in</h2>
-
-<button id="google" class="secondary">
-Continue with Google
-</button>
-
-<p>Or use your email address.</p>
-
-<form id="form">
-
-<label>
-Email
-<input id="email" type="email" autocomplete="email" required>
-</label>
-
-<label>
-Password
-<input id="password" type="password" autocomplete="current-password" required minlength="6">
-</label>
-
-<div class="actions">
-<button type="submit">Sign in</button>
-<button type="button" id="register" class="secondary">Create account</button>
-<button type="button" id="reset" class="secondary">Reset password</button>
-</div>
-
-</form>
-
-<p>Creating an account does not automatically grant membership.</p>
-</section>
-
-<section id="member" hidden>
-<h2 id="welcome">Welcome!</h2>
-<p id="memberStatus">Checking membership...</p>
-<button id="verifyEmail" hidden>Send verification email</button>
-<button id="retry" class="secondary" hidden>Check membership again</button>
-</section>
-
-<section id="admin" hidden>
-<h2>Administrator</h2>
-<p>Your administrator account is connected.</p>
-<p>Member approvals and event management will appear here in a future update.</p>
-</section>
-
-<section id="dashboard" hidden>
-<h2>Member Dashboard</h2>
-<p>Your membership is approved. Additional features are coming soon.</p>
-</section>
-
-<p id="status" role="status" aria-live="polite"></p>
-
-<footer>
-Who's at the Table? · Board gaming community
-</footer>
-
-</main>
-
-<script type="module">
-
-import { initializeApp } from
-"https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-
-import {
-getAuth,
-GoogleAuthProvider,
-signInWithPopup,
-signInWithEmailAndPassword,
-createUserWithEmailAndPassword,
-sendPasswordResetEmail,
-sendEmailVerification,
-signOut,
-onAuthStateChanged
-} from
-"https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-
-const firebaseConfig = {
-apiKey: "AIzaSyC1bXrsxM1TB9L1WdY4qCmsUllTBnKBquw",
-authDomain: "who-s-at-the-table.firebaseapp.com",
-projectId: "who-s-at-the-table",
-storageBucket: "who-s-at-the-table.firebasestorage.app",
-messagingSenderId: "453754542438",
-appId: "1:453754542438:web:3b55582173903f1b53d0a7"
-};
-
+#memberList article{border-top:1px solid #536256;padding:16px 0;overflow-wrap:anywhere}#memberList p{margin:5px 0 12px}#adminStatus{min-height:1.5em}#admin select{background:#111b16;color:#fff;border:1px solid #68786a;border-radius:8px;padding:10px;font:inherit}#admin .actions{align-items:center}#admin h3{margin:6px 0}
+</style></head><body><main><header><strong>🎲 WHO'S AT THE TABLE?</strong><button id="topLogin">Sign in</button><button id="logout" hidden>Sign out</button></header><div class="hero"><div class="eyebrow">EST. 2006 · NORTH CAROLINA</div><h1>There's always room at the table.</h1><p>Find your next game night, meet fellow board gamers, and join our community.</p></div><section><h2>Upcoming events</h2><p>Our upcoming event calendar will appear here once connected.</p></section><section><h2>Join our Discord</h2><p>Connect with the group, talk games, and plan your next meetup.</p><button disabled>Discord link coming soon</button></section><section id="login" hidden><h2>Member sign-in</h2><button id="google" class="secondary">Continue with Google</button><p>Or use your email address.</p><form id="form"><label>Email<input id="email" type="email" autocomplete="email" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required minlength="6"></label><div class="actions"><button type="submit">Sign in</button><button type="button" id="register" class="secondary">Create account</button><button type="button" id="reset" class="secondary">Reset password</button></div></form><p>Creating an account does not automatically grant membership.</p></section><section id="member" hidden><h2 id="welcome">Welcome!</h2><p id="memberStatus">Checking membership...</p><button id="verifyEmail" hidden>Send verification email</button><button id="retry" class="secondary" hidden>Check membership again</button></section><section id="admin" hidden><h2>Administrator</h2><p>Your administrator account is connected.</p><p>Review membership requests and manage existing members.</p><div class="actions"><button id="refreshMembers">Refresh members</button><label>Filter <select id="memberFilter"><option value="All">All members</option><option>Pending</option><option>Approved</option><option>Rejected</option><option>Suspended</option></select></label></div><p id="adminStatus" role="status" aria-live="polite"></p><div id="memberList"></div></section><section id="dashboard" hidden><h2>Member Dashboard</h2><p>Your membership is approved. Additional features are coming soon.</p></section><p id="status" role="status" aria-live="polite"></p><footer>Who's at the Table? · Board gaming community</footer></main><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 const API_URL = "https://script.google.com/macros/s/AKfycbxMgl0W88D1IRH-WgJHxgDOOunKy_WOj50LSfLrkzoJyA0VxPzNtRkeluKJ1r8_PL1Ohw/exec";
-
-const app = initializeApp(firebaseConfig);
+const app=initializeApp({apiKey:'AIzaSyC1bXrsxM1TB9L1WdY4qCmsUllTBnKBquw',authDomain:'who-s-at-the-table.firebaseapp.com',projectId:'who-s-at-the-table',storageBucket:'who-s-at-the-table.firebasestorage.app',messagingSenderId:'453754542438',appId:'1:453754542438:web:3b55582173903f1b53d0a7'});
 const auth = getAuth(app);
-
 const $ = id => document.getElementById(id);
 const status = $("status");
-
 let syncVersion = 0;
+let members = [], adminRequest = 0, adminBusy = false;
+function clearAdmin(){adminRequest++;adminBusy=false;members=[];$("memberList").replaceChildren();$("adminStatus").textContent="";$("refreshMembers").disabled=false;}
+async function adminApi(action, fields, user){
+  const idToken=await user.getIdToken(true);
+  if(auth.currentUser?.uid!==user.uid) throw new Error("Account changed.");
+  const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},redirect:"follow",body:JSON.stringify({action,idToken,...fields})});
+  if(!response.ok) throw new Error("Database connection failed.");
+  const result=await response.json();
+  if(!result.success) throw new Error(result.error||"Administrator request failed.");
+  return result;
+}
+function renderMembers(){
+  const root=$("memberList");root.replaceChildren();
+  const filter=$("memberFilter").value;
+  const visible=members.filter(m=>filter==="All"||m.status===filter);
+  if(!visible.length){root.textContent="No members match this filter.";return;}
+  for(const m of visible){
+    const card=document.createElement("article"), title=document.createElement("h3"), detail=document.createElement("p");
+    title.textContent=m.displayName||m.email||"Unnamed member";
+    detail.textContent=[m.email,m.role,m.status].filter(Boolean).join(" · ");card.append(title,detail);
+    if(m.role!=="Admin"){
+      const actions=document.createElement("div");actions.className="actions";
+      for(const [target,label] of [["Approved",m.status==="Suspended"?"Reactivate":"Approve"],["Rejected","Reject"],["Suspended","Suspend"],["Pending","Return to pending"]]){
+        if(target===m.status)continue;
+        const button=document.createElement("button");button.textContent=label;button.className=target==="Approved"?"":"secondary";button.disabled=adminBusy;button.onclick=()=>changeMember(m,target);actions.append(button);
+      }card.append(actions);
+    }else{const note=document.createElement("small");note.textContent="Protected administrator account";card.append(note);}
+    root.append(card);
+  }
+}
+async function loadMembers(){
+  const user=auth.currentUser;if(!user||$("admin").hidden||adminBusy)return;
+  const request=++adminRequest;adminBusy=true;$("refreshMembers").disabled=true;$("adminStatus").textContent="Loading members...";renderMembers();
+  try{const result=await adminApi("adminListMembers",{},user);if(request!==adminRequest)return;members=result.members;$("adminStatus").textContent=`${members.length} members · ${members.filter(m=>m.status==="Pending").length} pending`;}
+  catch(error){if(request!==adminRequest)return;members=[];$("adminStatus").textContent=error.message;}
+  finally{if(request===adminRequest){adminBusy=false;$("refreshMembers").disabled=false;renderMembers();}}
+}
+async function changeMember(member,target){
+  if(adminBusy||$("admin").hidden||!auth.currentUser)return;
+  if(!confirm(`Change ${member.displayName||member.email||"this member"} to ${target}?`))return;
+  const user=auth.currentUser, request=++adminRequest;adminBusy=true;$("refreshMembers").disabled=true;renderMembers();$("adminStatus").textContent="Saving membership status...";
+  try{await adminApi("adminSetMemberStatus",{memberID:member.memberID,status:target},user);if(request!==adminRequest)return;adminBusy=false;await loadMembers();}
+  catch(error){if(request!==adminRequest)return;$("adminStatus").textContent=error.message+" Refresh to verify current status.";}
+  finally{if(request===adminRequest){adminBusy=false;$("refreshMembers").disabled=false;renderMembers();}}
+}
+$("refreshMembers").onclick=loadMembers;$("memberFilter").onchange=renderMembers;
 
 async function run(fn) {
-status.textContent = "Working...";
-
-try {
-await fn();
-status.textContent = "";
-} catch(error) {
-status.textContent =
-"Request could not be completed: " +
-(error.code || error.message || "Please try again.");
+  status.textContent = "Working...";
+  try { await fn(); status.textContent = ""; }
+  catch(error) { status.textContent = "Request could not be completed: " + (error.code || error.message || "Please try again."); }
 }
-}
-
 async function syncMembership(user) {
-
-const version = ++syncVersion;
-
-$("admin").hidden = true;
-$("dashboard").hidden = true;
-$("verifyEmail").hidden = true;
-$("retry").hidden = true;
-
-$("memberStatus").textContent =
-"Connecting to membership database...";
-
-try {
-
-await user.reload();
-
-if(version !== syncVersion ||
-auth.currentUser?.uid !== user.uid) return;
-
-if(!user.emailVerified) {
-
-$("memberStatus").textContent =
-"Please verify your email address before continuing.";
-
-$("verifyEmail").hidden = false;
-$("retry").hidden = false;
-return;
-
+  const version = ++syncVersion;
+  clearAdmin();
+  for(const id of ["admin","dashboard","verifyEmail","retry"]) $(id).hidden = true;
+  $("memberStatus").textContent = "Connecting to membership database...";
+  try {
+    await user.reload();
+    if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
+    if(!user.emailVerified) {
+      $("memberStatus").textContent = "Please verify your email address before continuing.";
+      $("verifyEmail").hidden = false; $("retry").hidden = false; return;
+    }
+    const idToken = await user.getIdToken(true);
+    const response = await fetch(API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},redirect:"follow",body:JSON.stringify({action:"login",idToken})});
+    if(!response.ok) throw new Error("Database connection failed.");
+    const result = await response.json();
+    if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
+    if(!result.success) throw new Error(result.error || "Membership lookup failed.");
+    if(result.status === "Approved") {
+      $("memberStatus").textContent = "Membership status: Approved";
+      $("dashboard").hidden = false;
+      if(result.role === "Admin") { $("admin").hidden = false; $("memberStatus").textContent = "Membership status: Approved | Administrator"; loadMembers(); }
+    } else if(result.status === "Pending") {
+      $("memberStatus").textContent = "Your membership is awaiting administrator approval.";
+    } else { $("memberStatus").textContent = "Your membership does not currently have access."; }
+  } catch(error) {
+    if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
+    $("memberStatus").textContent = "Unable to connect to the membership database.";
+    $("retry").hidden = false; console.error(error);
+  }
 }
-
-const idToken = await user.getIdToken(true);
-
-const response = await fetch(API_URL, {
-method: "POST",
-headers: {
-"Content-Type": "text/plain;charset=UTF-8"
-},
-redirect: "follow",
-body: JSON.stringify({
-action: "login",
-idToken: idToken
-})
+$("topLogin").onclick = () => { $("login").hidden = false; $("login").scrollIntoView({behavior:"smooth"}); };
+$("google").onclick = () => run(() => signInWithPopup(auth,new GoogleAuthProvider()));
+$("form").onsubmit = event => {event.preventDefault();run(() => signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value));};
+$("register").onclick = () => {if(!$("form").reportValidity()) return;run(async () => {const credential = await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);await sendEmailVerification(credential.user);});};
+$("verifyEmail").onclick = async () => {if(!auth.currentUser) return;try {await sendEmailVerification(auth.currentUser);status.textContent="Verification email sent. Check your inbox.";}catch(error){status.textContent="Unable to send verification email. Please try again later.";}};
+$("retry").onclick = () => {if(auth.currentUser) syncMembership(auth.currentUser);};
+$("reset").onclick = async () => {if(!$("email").reportValidity()) return;try{await sendPasswordResetEmail(auth,$("email").value.trim());status.textContent="If an account exists, check your email for reset instructions.";}catch(error){status.textContent="Password reset could not be completed. Please try again.";}};
+$("logout").onclick = () => run(() => signOut(auth));
+onAuthStateChanged(auth,user => {
+  syncVersion++;
+  clearAdmin();
+  $("topLogin").hidden=!!user;$("logout").hidden=!user;$("member").hidden=!user;$("login").hidden=true;
+  for(const id of ["admin","dashboard","verifyEmail","retry"]) $(id).hidden=true;
+  if(user){$("welcome").textContent="Welcome, "+(user.displayName||user.email||"member")+"!";syncMembership(user);}
 });
-
-if(!response.ok) {
-throw new Error("Database connection failed.");
-}
-
-const result = await response.json();
-
-if(version !== syncVersion ||
-auth.currentUser?.uid !== user.uid) return;
-
-if(!result.success) {
-throw new Error(result.error || "Membership lookup failed.");
-}
-
-if(result.status === "Approved") {
-
-$("memberStatus").textContent =
-"Membership status: Approved";
-
-$("dashboard").hidden = false;
-
-if(result.role === "Admin") {
-
-$("admin").hidden = false;
-
-$("memberStatus").textContent =
-"Membership status: Approved | Administrator";
-
-}
-
-} else if(result.status === "Pending") {
-
-$("memberStatus").textContent =
-"Your membership is awaiting administrator approval.";
-
-} else {
-
-$("memberStatus").textContent =
-"Your membership does not currently have access.";
-
-}
-
-} catch(error) {
-
-if(version !== syncVersion ||
-auth.currentUser?.uid !== user.uid) return;
-
-$("memberStatus").textContent =
-"Unable to connect to the membership database.";
-
-$("retry").hidden = false;
-
-console.error(error);
-
-}
-
-}
-
-$("topLogin").onclick = () => {
-
-$("login").hidden = false;
-
-$("login").scrollIntoView({
-behavior: "smooth"
-});
-
-};
-
-$("google").onclick = () =>
-run(() => signInWithPopup(
-auth,
-new GoogleAuthProvider()
-));
-
-$("form").onsubmit = event => {
-
-event.preventDefault();
-
-run(() => signInWithEmailAndPassword(
-auth,
-$("email").value.trim(),
-$("password").value
-));
-
-};
-
-$("register").onclick = () => {
-
-if(!$("form").reportValidity()) return;
-
-run(async () => {
-
-const credential = await createUserWithEmailAndPassword(
-auth,
-$("email").value.trim(),
-$("password").value
-);
-
-await sendEmailVerification(credential.user);
-
-});
-
-};
-
-$("verifyEmail").onclick = async () => {
-
-if(!auth.currentUser) return;
-
-try {
-
-await sendEmailVerification(auth.currentUser);
-
-status.textContent =
-"Verification email sent. Check your inbox.";
-
-} catch(error) {
-
-status.textContent =
-"Unable to send verification email. Please try again later.";
-
-}
-
-};
-
-$("retry").onclick = () => {
-
-if(auth.currentUser) {
-syncMembership(auth.currentUser);
-}
-
-};
-
-$("reset").onclick = async () => {
-
-if(!$("email").reportValidity()) return;
-
-try {
-
-await sendPasswordResetEmail(
-auth,
-$("email").value.trim()
-);
-
-status.textContent =
-"If an account exists, check your email for reset instructions.";
-
-} catch(error) {
-
-status.textContent =
-"Password reset could not be completed. Please try again.";
-
-}
-
-};
-
-$("logout").onclick = () =>
-run(() => signOut(auth));
-
-onAuthStateChanged(auth, user => {
-
-syncVersion++;
-
-$("topLogin").hidden = !!user;
-$("logout").hidden = !user;
-$("member").hidden = !user;
-$("login").hidden = true;
-$("admin").hidden = true;
-$("dashboard").hidden = true;
-$("verifyEmail").hidden = true;
-$("retry").hidden = true;
-
-if(user) {
-
-$("welcome").textContent =
-"Welcome, " +
-(user.displayName || user.email || "member") +
-"!";
-
-syncMembership(user);
-
-}
-
-});
-
-</script>
-</body>
-</html>
+</script></body></html>
