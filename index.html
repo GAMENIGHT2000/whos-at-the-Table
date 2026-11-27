@@ -2,7 +2,7 @@
 *{box-sizing:border-box}body{margin:0;background:#141e1b;color:#f5eedf;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font: bold clamp(38px,8vw,70px) Georgia;margin:20px 0}h2{font: bold 25px Georgia}small,p{color:#c5cfc5;line-height:1.6}.hero{padding:45px 24px;background:linear-gradient(130deg,#344d3b,#202d27);border:1px solid #66745a;border-radius:22px;margin:24px 0}.eyebrow{color:#e6bd76;letter-spacing:2px;font-size:12px;font-weight:bold}section{background:#202b26;border:1px solid #3c4b40;border-radius:16px;padding:22px;margin:16px 0}button{background:#e6bd76;color:#17211b;border:0;border-radius:10px;padding:13px 18px;font:600 15px system-ui;cursor:pointer}button.secondary{background:#34463a;color:#fff}button:disabled{opacity:.5;cursor:default}input{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;padding:13px;border-radius:8px;margin:6px 0 12px;font:inherit}label{display:block} .actions{display:flex;gap:10px;flex-wrap:wrap}#status{white-space:pre-wrap;overflow-wrap:anywhere}footer{text-align:center;color:#a4b0a4;margin:32px 0}[hidden]{display:none!important}button:focus-visible,input:focus-visible{outline:3px solid white;outline-offset:3px}
 
 #memberList article{border-top:1px solid #536256;padding:16px 0;overflow-wrap:anywhere}#memberList p{margin:5px 0 12px}#adminStatus{min-height:1.5em}#admin select{background:#111b16;color:#fff;border:1px solid #68786a;border-radius:8px;padding:10px;font:inherit}#admin .actions{align-items:center}#admin h3{margin:6px 0}
-</style></head><body><main><header><strong>🎲 WHO'S AT THE TABLE?</strong><button id="topLogin">Sign in</button><button id="logout" hidden>Sign out</button></header><div class="hero"><div class="eyebrow">EST. 2006 · NORTH CAROLINA</div><h1>There's always room at the table.</h1><p>Find your next game night, meet fellow board gamers, and join our community.</p></div><section><h2>Upcoming events</h2><p>Our upcoming event calendar will appear here once connected.</p></section><section><h2>Join our Discord</h2><p>Connect with the group, talk games, and plan your next meetup.</p><button disabled>Discord link coming soon</button></section><section id="login" hidden><h2>Member sign-in</h2><button id="google" class="secondary">Continue with Google</button><p>Or use your email address.</p><form id="form"><label>Email<input id="email" type="email" autocomplete="email" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required minlength="6"></label><div class="actions"><button type="submit">Sign in</button><button type="button" id="register" class="secondary">Create account</button><button type="button" id="reset" class="secondary">Reset password</button></div></form><p>Creating an account does not automatically grant membership.</p></section><section id="member" hidden><h2 id="welcome">Welcome!</h2><p id="memberStatus">Checking membership...</p><form id="nameForm" hidden><p>Enter your name for your membership request.</p><label>First name<input id="firstName" autocomplete="given-name" maxlength="60" required></label><label>Last initial<input id="lastInitial" maxlength="1" required></label><button type="submit">Submit membership request</button></form><button id="retry" class="secondary" hidden>Check membership again</button></section><section id="admin" hidden><h2>Administrator</h2><p>Your administrator account is connected.</p><p>Review membership requests and manage existing members.</p><div class="actions"><button id="refreshMembers">Refresh members</button><label>Filter <select id="memberFilter"><option value="All">All members</option><option>Pending</option><option>Approved</option><option>Rejected</option><option>Suspended</option></select></label></div><p id="adminStatus" role="status" aria-live="polite"></p><div id="memberList"></div></section><section id="dashboard" hidden><h2>Member Dashboard</h2><p>Your membership is approved. Additional features are coming soon.</p></section><p id="status" role="status" aria-live="polite"></p><footer>Who's at the Table? · Board gaming community</footer></main><script type="module">
+textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;padding:13px;border-radius:8px;margin:6px 0 12px;font:inherit;resize:vertical}.profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.profile-grid article{background:#18231d;border:1px solid #536256;border-radius:10px;padding:12px}.profile-grid h3{font-size:16px;margin:0}.profile-grid p{font-size:14px;margin:6px 0}</style></head><body><main><header><strong>🎲 WHO'S AT THE TABLE?</strong><button id="topLogin">Sign in</button><button id="logout" hidden>Sign out</button></header><div class="hero"><div class="eyebrow">EST. 2006 · NORTH CAROLINA</div><h1>There's always room at the table.</h1><p>Find your next game night, meet fellow board gamers, and join our community.</p></div><section><h2>Upcoming events</h2><p>Our upcoming event calendar will appear here once connected.</p></section><section><h2>Join our Discord</h2><p>Connect with the group, talk games, and plan your next meetup.</p><button disabled>Discord link coming soon</button></section><section id="login" hidden><h2>Member sign-in</h2><button id="google" class="secondary">Continue with Google</button><p>Or use your email address.</p><form id="form"><label>Email<input id="email" type="email" autocomplete="email" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required minlength="6"></label><div class="actions"><button type="submit">Sign in</button><button type="button" id="register" class="secondary">Create account</button><button type="button" id="reset" class="secondary">Reset password</button></div></form><p>Creating an account does not automatically grant membership.</p></section><section id="member" hidden><h2 id="welcome">Welcome!</h2><p id="memberStatus">Checking membership...</p><form id="nameForm" hidden><p>Enter your name for your membership request.</p><label>First name<input id="firstName" autocomplete="given-name" maxlength="60" required></label><label>Last initial<input id="lastInitial" maxlength="1" required></label><button type="submit">Submit membership request</button></form><button id="retry" class="secondary" hidden>Check membership again</button></section><section id="admin" hidden><h2>Administrator</h2><p>Your administrator account is connected.</p><p>Review membership requests and manage existing members.</p><div class="actions"><button id="refreshMembers">Refresh members</button><label>Filter <select id="memberFilter"><option value="All">All members</option><option selected>Pending</option><option>Approved</option><option>Rejected</option><option>Suspended</option></select></label></div><p id="adminStatus" role="status" aria-live="polite"></p><div id="memberList"></div></section><section id="dashboard" hidden><h2>My member profile</h2><h3 id="profileName"></h3><p id="profileStatus" role="status" aria-live="polite"></p><form id="profileForm" hidden><label>About me<textarea id="bio" maxlength="500" rows="4"></textarea></label><label>BoardGameGeek username (optional)<input id="bggUsername" maxlength="80"></label><label>Discord username (optional)<input id="discordUsername" maxlength="80"></label><button id="saveProfile" type="submit">Save profile</button></form><button id="reloadProfile" class="secondary" type="button">Reload profile</button><h2>My gaming activity</h2><div class="profile-grid"><article><h3>My collection</h3><p>Coming soon</p></article><article><h3>Games I can teach</h3><p>Coming soon</p></article><article><h3>Plays, wins &amp; losses</h3><p>Not connected yet</p></article><article><h3>Event RSVPs</h3><p>Coming soon</p></article></div></section><p id="status" role="status" aria-live="polite"></p><footer>Who's at the Table? · Board gaming community</footer></main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 const API_URL = "https://script.google.com/macros/s/AKfycbxMgl0W88D1IRH-WgJHxgDOOunKy_WOj50LSfLrkzoJyA0VxPzNtRkeluKJ1r8_PL1Ohw/exec";
@@ -66,6 +66,7 @@ async function run(fn) {
 async function syncMembership(user, name = {}) {
   const version = ++syncVersion;
   clearAdmin();
+  clearProfile();
   for(const id of ["admin","dashboard","nameForm","retry"]) $(id).hidden = true;
   $("memberStatus").textContent = "Connecting to membership database...";
   try {
@@ -81,6 +82,7 @@ async function syncMembership(user, name = {}) {
     if(result.status === "Approved") {
       $("memberStatus").textContent = "Membership status: Approved";
       $("dashboard").hidden = false;
+      loadProfile();
       if(result.role === "Admin") { $("admin").hidden = false; $("memberStatus").textContent = "Membership status: Approved | Administrator"; loadMembers(); }
     } else if(result.status === "Pending") {
       $("memberStatus").textContent = "Your membership is awaiting administrator approval."; $("retry").hidden = false;
@@ -99,9 +101,34 @@ $("nameForm").onsubmit = event => {event.preventDefault(); const firstName=$("fi
 $("retry").onclick = () => {if(auth.currentUser) syncMembership(auth.currentUser);};
 $("reset").onclick = async () => {if(!$("email").reportValidity()) return;try{await sendPasswordResetEmail(auth,$("email").value.trim());status.textContent="If an account exists, check your email for reset instructions.";}catch(error){status.textContent="Password reset could not be completed. Please try again.";}};
 $("logout").onclick = () => run(() => signOut(auth));
+
+let profileRequest=0, profileBusy=false;
+function clearProfile(){profileRequest++;profileBusy=false;$("profileName").textContent="";$("profileStatus").textContent="";$("profileForm").reset();$("profileForm").hidden=true;$("saveProfile").disabled=false;$("reloadProfile").disabled=false;}
+async function loadProfile(fields=null){
+  const user=auth.currentUser;
+  if(!user||$("dashboard").hidden||profileBusy)return;
+  const request=++profileRequest;
+  profileBusy=true;$("saveProfile").disabled=true;$("reloadProfile").disabled=true;
+  $("profileStatus").textContent=fields?"Saving profile...":"Loading profile...";
+  try{
+    const result=await adminApi(fields?"saveProfile":"getProfile",fields||{},user);
+    if(request!==profileRequest||auth.currentUser?.uid!==user.uid)return;
+    const p=result.profile;
+    $("profileName").textContent=p.displayName;
+    for(const key of ["bio","bggUsername","discordUsername"]) $(key).value=p[key];
+    $("profileForm").hidden=false;
+    $("profileStatus").textContent=fields?"Profile saved.":"Edit your profile below.";
+  }catch(error){if(request===profileRequest) $("profileStatus").textContent=error.message;}
+  finally{if(request===profileRequest){profileBusy=false;$("saveProfile").disabled=false;$("reloadProfile").disabled=false;}}
+}
+$("reloadProfile").onclick=()=>loadProfile();
+$("profileForm").onsubmit=e=>{e.preventDefault();loadProfile({bio:$("bio").value,bggUsername:$("bggUsername").value,discordUsername:$("discordUsername").value});};
+
 onAuthStateChanged(auth,user => {
   syncVersion++;
   $("nameForm").reset();
+  clearProfile();
+  $("memberFilter").value="Pending";
   clearAdmin();
   $("topLogin").hidden=!!user;$("logout").hidden=!user;$("member").hidden=!user;$("login").hidden=true;
   for(const id of ["admin","dashboard","nameForm","retry"]) $(id).hidden=true;
