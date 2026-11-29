@@ -100,7 +100,7 @@ function renderMembers(){
     detail.textContent=[m.email,m.role==='Admin'?'President':m.role==='Member'?'Game Night Member':m.role,m.title,m.status].filter(Boolean).join(" · ");card.append(title,detail);
     if(m.role!=="Admin"){
       const actions=document.createElement("div");actions.className="actions";
-      for(const [target,label] of [["Approved",m.status==="Suspended"?"Reactivate":"Approve"],["Rejected",m.status==='Pending'?'Reject request':'Reject'],["Suspended","Suspend"],["Pending","Return to pending"]]){
+      for(const [target,label] of [["Approved",m.status==="Suspended"?"Reactivate":"Approve"],["Rejected",m.status==='Pending'?'Decline application':'Reject'],["Suspended","Suspend"],["Pending","Return to pending"]]){
         if(target===m.status)continue;
         const button=document.createElement("button");button.textContent=label;button.className=target==="Approved"?"":"secondary";button.disabled=adminBusy;button.onclick=()=>changeMember(m,target);actions.append(button);
       }const role=document.createElement("select");for(const v of ["Member","Officer","Pleb"])role.add(new Option(v==='Member'?'Game Night Member':v,v));role.value=m.role;role.onchange=()=>w9run(async()=>{await w9api("adminSetRole",{memberID:m.memberID,role:role.value});await loadMembers();});card.append(role,actions);
@@ -146,17 +146,19 @@ async function syncMembership(user, name = {}) {
     const result = await response.json();
     if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
     if(!result.success) throw new Error(result.error || "Membership lookup failed.");
+    rdu143RenderMembership(result);
     if(result.needsVerification){$("memberStatus").textContent="A member record matches your email. Verify that email to connect your account and retain your history.";$("verifyEmailV102").hidden=false;$("retry").hidden=false;return;}
     if(result.needsName) { $("memberStatus").textContent = "Please enter your first name and last initial."; $("nameForm").hidden = false; return; }
     if(result.status === "Approved") {
       $("memberStatus").textContent = "Membership status: Approved";
       $("dashboard").hidden = false;
       w9approved(result.role);
+      if(result.role==="Admin")rdu143ReviewMembership();
       // Load pages on demand.
       if(result.role === "Admin") { $("memberStatus").textContent = "Membership status: Approved | President"; }
     } else if(result.status === "Pending") {
-      $("memberStatus").textContent = "Thank you for joining! Your membership request is awaiting approval."; $("retry").hidden = false;
-    } else { $("memberStatus").textContent = "Your membership does not currently have access."; }
+      $("memberStatus").textContent = "Account Pending Approval"; $("retry").hidden = false;
+    } else { $("memberStatus").textContent = result.status==="Rejected"?"Membership application declined.":"Your membership does not currently have access."; }
   } catch(error) {
     if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
     $("memberStatus").textContent = "Unable to connect to the membership database.";
@@ -167,7 +169,7 @@ $("topLogin").onclick = () => { $("login").hidden = false; $("login").scrollInto
 $("google").onclick = () => run(() => signInWithPopup(auth,new GoogleAuthProvider()));
 $("form").onsubmit = event => {event.preventDefault();run(() => signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value));};
 $("register").onclick = () => {if(!$("form").reportValidity()) return;run(async () => {await createUserWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);});};
-$("nameForm").onsubmit = event => {event.preventDefault(); const firstName=$("firstName").value.trim(), lastInitial=$("lastInitial").value.trim(); if(!/^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,59}$/u.test(firstName)||!/^\p{L}$/u.test(lastInitial)){status.textContent="Enter a first name and one last initial.";return;} status.textContent=""; if(auth.currentUser) syncMembership(auth.currentUser,{firstName,lastInitial,meeple:rduJoinMeeple});};
+$("nameForm").onsubmit = event => {event.preventDefault(); const firstName=$("firstName").value.trim(), lastInitial=$("lastInitial").value.trim(); if(!/^[\p{L}\p{M}][\p{L}\p{M} .’'-]{0,59}$/u.test(firstName)||!/^\p{L}$/u.test(lastInitial)){status.textContent="Enter a first name and one last initial.";return;} status.textContent=""; if(auth.currentUser) syncMembership(auth.currentUser,{firstName,lastInitial});};
 $("verifyEmailV102").onclick=()=>run(async()=>{if(auth.currentUser){await sendEmailVerification(auth.currentUser);$("memberStatus").textContent="Verification email sent. Follow the link, then click Check membership again.";}});
 $("retry").onclick = () => {if(auth.currentUser) syncMembership(auth.currentUser);};
 $("reset").onclick = async () => {const address=$("email").value.trim();if(!address){status.textContent="Enter your account email address first.";return;}if(!$("email").reportValidity())return;try{await sendPasswordResetEmail(auth,address);status.textContent="If your account uses a password, check your inbox and spam for reset instructions. If you sign in with Google, use Continue with Google.";}catch(error){status.textContent=error.code==='auth/too-many-requests'?"Too many password-reset requests. Please wait and try again later.":error.code==='auth/invalid-email'?"Enter a valid email address.":"Password reset could not be completed. Please try again or contact the President.";}};
@@ -449,7 +451,7 @@ async function v103photos(){const epoch=w9epoch;try{const r=await w9api('gallery
 // Optional event links, saved with the existing event editor.
 const v103labels=['Info','Potluck Signup','Purchase Tickets','Event Website'],v103linkBox=w9el('div');v103linkBox.innerHTML='<h3>Optional event links</h3>';for(const [i,label] of v103labels.entries()){const l=w9el('label',label),input=w9el('input');input.type='url';input.id='v103link'+i;input.placeholder='https://';l.append(input);v103linkBox.append(l);}$('eventForm').querySelector('button').before(v103linkBox);const v103editOld=$('eventEdit').onchange;$('eventEdit').onchange=()=>{v103editOld();const e=w9eventsCache.find(e=>e.id===$('eventEdit').value);v103labels.forEach((l,i)=>$('v103link'+i).value=e?.links?.find(x=>x.label===l)?.url||'');};
 
-$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);await w9api('adminSaveEvent',{id:v102eventID,template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
+$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);const draft=await rdu143ReadEventDraft();await w9api('adminSaveEvent',{id:v102eventID,draft,template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
 const v14visibility=$('eventVisibility');
 v14visibility.add(new Option('Invite only','Invite only'));
 const v14guestField=w9el('fieldset',undefined,'record');
@@ -549,7 +551,7 @@ $('awardForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{const metric=$('a
 // Square badges and available-badges page; retain the original earned acknowledgement behavior.
 let v104available=false,v104awardItems=[];function v104token(a){const t=w9el('div',a.target===69?'69':a.icon==='?'?'?':'★','token');if(a.icon&&/^https:\/\//.test(a.icon)){const im=w9el('img');im.src=a.icon;im.alt='';t.replaceChildren(im);}else if(a.previewData?.startsWith('data:image/jpeg;')){const im=w9el('img');im.src=a.previewData;t.replaceChildren(im);}else if(a.icon?.startsWith('asset:')){const im=w9el('img');im.alt='Badge artwork';t.replaceChildren(im);w9api('awardArtworkV111',{assetID:a.icon.slice(6)}).then(r=>im.src=r.data).catch(()=>t.textContent='★');}return t;}
 function v104drawAwards(){const root=$('awardList');root.replaceChildren();const done=v104awardItems.filter(x=>x.earned),progress=v104awardItems.filter(x=>!x.earned&&x.value>0),available=v104awardItems.filter(x=>!x.earned&&x.value<=0);root.append(w9el('p',done.length+' completed · '+progress.length+' in progress'),w9button(v104available?'← My Achievements':'Available Badges ('+available.length+')',()=>{v104available=!v104available;v104drawAwards();}));for(const [label,items,kind] of v104available?[['Available Badges',available,'available']]:[['Badges in Progress',progress,'progress'],['Completed Badges',done,'earned']]){root.append(w9el('h3',label));const grid=w9el('div',undefined,'awardGrid v104badges');root.append(grid);if(!items.length)grid.append(w9el('p','No badges here yet.'));for(const a of items){const c=w9el('button',undefined,'v104badge '+kind);c.type='button';c.append(v104token(a),w9el('strong',a.name));if(a.earned)c.append(w9el('small','✓ Completed'));else{const pr=w9el('progress');pr.max=a.target;pr.value=Math.min(a.target,a.value);c.append(pr,w9el('small',a.value+' / '+a.target));}c.onclick=()=>v111awardPopup(a.earned?{...a,...a.original}:a,false,false,!a.earned);grid.append(c);}}}
-v103awardCheck=async function(draw=false){if(!w9role||v103awardBusy)return;v103awardBusy=true;const epoch=w9epoch;try{const r=await w9api('awardsV103');if(epoch!==w9epoch)return;v104awardItems=r.items;v111pendingAwards=r.notices||[];if(draw&&w9page==='achievements'){v104drawAwards();v111awardControls();}if(!v103awardDialog&&v111stateLoaded&&!v111mute&&!document.querySelector('dialog[open]')&&v111pendingAwards.length)v111awardPopup({...v111pendingAwards[0],...v111pendingAwards[0].original},true);}catch(e){if(draw)$('awardList').textContent=e.message;}finally{v103awardBusy=false;}};w9loadAwards=()=>v103awardCheck(true);
+v103awardCheck=async function(draw=false){if(!w9role||v103awardBusy)return;v103awardBusy=true;const epoch=w9epoch;try{const r=await w9api('awardsV103');if(epoch!==w9epoch)return;v104awardItems=r.items;v111pendingAwards=r.notices||[];if(draw&&(w9page==='achievements'||w9page==='profile'&&rdu143SelectedTab==='My Achievements')){v104drawAwards();v111awardControls();}if(!v103awardDialog&&v111stateLoaded&&!v111mute&&!document.querySelector('dialog[open]')&&v111pendingAwards.length)v111awardPopup({...v111pendingAwards[0],...v111pendingAwards[0].original},true);}catch(e){if(draw)$('awardList').textContent=e.message;}finally{v103awardBusy=false;}};w9loadAwards=()=>v103awardCheck(true);
 // Attendance reminder is generated from due events on inbox refresh (no scheduled task required).
 async function v104attendancePending(draw=false){if(w9role!=='Admin')return;const epoch=w9epoch;try{const r=await w9api('attendancePendingV104');if(epoch!==w9epoch)return;v104pendingCount=r.events.length;v104updateMail();if(draw&&w9page==='chat'&&!v103moderation){const root=$('v104attendanceNotices');root.replaceChildren();for(const e of r.events){const c=w9card(root,'Who showed up?',e.title+' · '+w9localDate(e.start).slice(0,10));c.append(w9button('Confirm Attendance',()=>v104confirmAttendance(e)));}}}catch(e){if(draw)$('v104attendanceNotices').textContent='Attendance reminders unavailable.';}}
 function v104updateMail(){const count=Object.values(chatRooms.unread||{}).reduce((a,b)=>a+b,0)+v104pendingCount;v103mail.textContent='✉ Messages'+(count?' '+count:'');v103mail.setAttribute('aria-label',count+' unread messages or attendance confirmations');}
@@ -803,6 +805,7 @@ function v11node(tag,txt,cls){return w9el(tag,txt,cls);}function v11btn(txt,fn,p
 function v11details(title){const d=v11node('details',undefined,'v11compact');d.append(v11node('summary',title));return d;}
 const rduMeepleGroups = {"Adventurers": [["meeple-1-1", "Mechanic"], ["meeple-1-2", "Safari guide"], ["meeple-1-3", "Medic"], ["meeple-1-4", "Lantern keeper"], ["meeple-1-5", "Rope climber"], ["meeple-1-6", "Alchemist"], ["meeple-1-7", "Star captain"], ["meeple-1-8", "Forest mage"], ["meeple-1-9", "Space botanist"], ["meeple-1-10", "Flight pilot"]], "Colorful heroes": [["meeple-2-1", "Nature spirit"], ["meeple-2-2", "Green alien"], ["meeple-2-3", "Astronaut"], ["meeple-2-4", "Alien captain"], ["meeple-2-5", "Woodland wolf"], ["meeple-2-6", "Map explorer"], ["meeple-2-7", "Blue jay"], ["meeple-2-8", "Cup keeper"], ["meeple-2-9", "Trail guide"], ["meeple-2-10", "Coin dragon"]], "Artisan dragons": [["meeple-3-1", "Bread baker"], ["meeple-3-2", "Sausage maker"], ["meeple-3-3", "Blacksmith"], ["meeple-3-4", "Crystal mage"], ["meeple-3-5", "Gardener"], ["meeple-3-6", "Potion maker"], ["meeple-3-7", "Frost mage"], ["meeple-3-8", "Pastry chef"], ["meeple-3-9", "Astronomer"], ["meeple-3-10", "Lantern bearer"]], "Woodland villagers": [["meeple-4-1", "Raccoon mystic"], ["meeple-4-2", "Market trader"], ["meeple-4-3", "Pigeon courier"], ["meeple-4-4", "Crow gardener"], ["meeple-4-5", "Rabbit royalty"], ["meeple-4-6", "Lynx scout"], ["meeple-4-7", "Sheep shepherd"], ["meeple-4-8", "Squirrel scribe"], ["meeple-4-9", "Owl teacher"], ["meeple-4-10", "Otter traveler"], ["meeple-4-11", "Rabbit gardener"], ["meeple-4-12", "Hedgehog carver"]], "Woodland guild": [["meeple-5-1", "Beaver architect"], ["meeple-5-2", "Squirrel bard"], ["meeple-5-3", "Frog forager"], ["meeple-5-4", "Mouse chimney sweep"], ["meeple-5-5", "Badger medic"], ["meeple-5-6", "Fox jester"], ["meeple-5-7", "Owl scholar"], ["meeple-5-8", "Rabbit farmer"], ["meeple-5-9", "Hedgehog innkeeper"], ["meeple-5-10", "Turtle judge"], ["meeple-5-11", "Lion king"], ["meeple-5-12", "Mole miner"]], "Woodland adventurers": [["meeple-6-1", "Cat herald"], ["meeple-6-2", "Blue jay standard-bearer"], ["meeple-6-3", "Mouse druid"], ["meeple-6-4", "Raccoon hiker"], ["meeple-6-5", "Raccoon treasure keeper"], ["meeple-6-6", "Fox navigator"], ["meeple-6-7", "Beaver builder"], ["meeple-6-8", "Opossum traveler"], ["meeple-6-9", "Badger knight"], ["meeple-6-10", "Skunk lantern scout"]]};
 const rduMeepleOptions = new Map(Object.values(rduMeepleGroups).flat());
+let rdu143MeepleAccessState=null;
 function v11meeple(color=V11_COLORS[0]){if(rduMeepleOptions.has(color))return './meeples/'+color+'.webp';return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="#203049"/><path fill="${V11_COLORS.includes(color)?color:V11_COLORS[0]}" d="M40 12C33 12 28 17 28 24Q28 29 31 32L17 39Q12 42 16 49Q19 53 24 50L30 46L23 63Q21 68 27 68H34Q37 68 40 58L42 62Q44 68 47 68H54Q60 68 57 62L50 46L56 50Q61 53 64 48Q68 42 62 39L49 32Q52 29 52 24C52 17 47 12 40 12Z"/></svg>`);}
 function v11img(p){const im=v11node('img');im.className='v11avatar';im.alt='';im.src=p.avatar||v11meeple(p.color);im.onerror=()=>{im.onerror=null;im.src=v11meeple(p.color);};return im;}
 async function v11publicApi(action,fields={}){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...fields})});const j=await r.json();if(!j.success)throw Error(j.error||'Unavailable');return j;}
@@ -834,9 +837,36 @@ const v11oldPublic=w9public;w9public=async function(){await v11oldPublic();try{c
 function v11directoryExtras(){if(!v11hub)return;const root=$('directoryList');for(const [i,c] of [...root.children].entries()){if(c.tagName!=='ARTICLE')continue;c.querySelector('.v11directoryInfo')?.remove();const p=v11hub.members.find(p=>p.id===c.dataset.v11Member);if(!p)continue;const box=v11node('div',undefined,'v11directoryInfo');const lines=[p.moods.join(' · '),p.note,p.games.map(g=>V11_INTENTS[g.intent]+' '+g.name).join(' · ')].filter(Boolean);for(const e of v11eventList){const r=v11hub.events.find(x=>x.id===e.id)?.people.find(x=>x.id===p.id);if(r)lines.push(e.title+' · '+(r.status==='Here'?'Here':r.status==='Maybe'?'Maybe':'Coming')+' · '+v11time(r.eta)+(r.guest?' · +1':''));}for(const l of lines)box.append(v11node('p',l));c.append(box);}}
 // Attach member details by ID, not names; existing directory results retain privacy fields.
 const v11oldApi=w9api;w9api=async function(a,f={}){const epoch=w9epoch,r=await v11oldApi(a,f);if(a==='directory'&&r.members)setTimeout(()=>{if(w9page==='directory'&&epoch===w9epoch)v11directoryExtras();},0);return r;};
-const v11profileBox=v11node('section');v11profileBox.innerHTML='<h3>My meeple & notifications</h3><div id="v11Palette" class="v11palette"></div><p class="v11muted">Choose a fallback icon when you don’t have a photo.</p><label><input id="v11NotifyGames" type="checkbox"> Game request notifications</label><label><input id="v11NotifyEvents" type="checkbox"> Event change notifications</label><button type="button" id="v11SavePrefs">Save preferences</button>';$('avatarControls').after(v11profileBox);let v11chosen='';function v11profileExtra(){if(!v11hub)return;v11chosen=v11hub.mood.color;const root=$('v11Palette');root.replaceChildren();for(const color of V11_COLORS){const b=v11btn('',()=>{v11chosen=color;rduMeepleProfile.sync(color);for(const x of root.children)x.setAttribute('aria-pressed',String(x===b));});const im=v11img({color});b.setAttribute('aria-label','Meeple '+color);b.setAttribute('aria-pressed',String(color===v11chosen));b.append(im);root.append(b);}rduMeepleProfile.sync(v11chosen);$('v11NotifyGames').checked=v11hub.mood.prefs.games!==false;$('v11NotifyEvents').checked=v11hub.mood.prefs.events!==false;if(!wattRealAvatar()){$('avatar').src=v11meeple(v11chosen);$('avatar').hidden=false;}}
-$('v11SavePrefs').onclick=()=>v11write('savePreferencesV11',{color:v11chosen,prefs:{games:$('v11NotifyGames').checked,events:$('v11NotifyEvents').checked}},()=>{if(!wattRealAvatar())$('avatar').src=v11meeple(v11chosen);});function wattRealAvatar(){return $('avatar').src.startsWith('data:image/jpeg');}const v11oldShowAvatar=showAvatar;showAvatar=function(value){v11oldShowAvatar(value);if(!value&&w9role&&v11hub){$('avatar').src=v11meeple(v11hub.mood.color);$('avatar').hidden=false;}};
-
+const v11profileBox=v11node('section');v11profileBox.innerHTML='<h3>My meeple & notifications</h3><div id="v11Palette" class="v11palette"></div><p class="v11muted">Choose a fallback icon when you don’t have a photo.</p><label><input id="v11NotifyGames" type="checkbox"> Game request notifications</label><label><input id="v11NotifyEvents" type="checkbox"> Event change notifications</label><button type="button" id="v11SavePrefs">Save preferences</button>';$('avatarControls').after(v11profileBox);let v11chosen='';function v11profileExtra(){if(!v11hub)return;v11chosen=v11hub.mood.color;const root=$('v11Palette');root.replaceChildren();for(const color of V11_COLORS){const b=v11btn('',()=>{v11chosen=color;rduMeepleProfile.sync(color);rdu143DrawAvatarPreview();for(const x of root.children)x.setAttribute('aria-pressed',String(x===b));});const im=v11img({color});b.setAttribute('aria-label','Meeple '+color);b.setAttribute('aria-pressed',String(color===v11chosen));b.append(im);root.append(b);}rduMeepleProfile.sync(v11chosen);$('v11NotifyGames').checked=v11hub.mood.prefs.games!==false;$('v11NotifyEvents').checked=v11hub.mood.prefs.events!==false;rdu143AvatarChoice.value=v11hub.mood.prefs.avatarChoice||'photo';rdu143RenderProfileAvatar();}
+const rdu143AvatarChoice=v11node('select');
+rdu143AvatarChoice.add(new Option('Profile photograph when available','photo'));
+rdu143AvatarChoice.add(new Option('Show my meeple','meeple'));
+const rdu143AvatarLabel=v11node('label','Display as avatar');
+rdu143AvatarLabel.append(rdu143AvatarChoice);
+v11profileBox.insertBefore(rdu143AvatarLabel,$('v11SavePrefs'));
+const rdu143AvatarPreview=v11node('img',undefined,'v11avatar');
+rdu143AvatarPreview.alt='Avatar preview';
+rdu143AvatarLabel.after(rdu143AvatarPreview);
+let rdu143StoredPhoto='';
+function rdu143DrawAvatarPreview(){
+  const choice=rdu143AvatarChoice.value;
+  rdu143AvatarPreview.src=choice!=='meeple'&&rdu143StoredPhoto?rdu143StoredPhoto:v11meeple(v11chosen);
+}
+rdu143AvatarChoice.onchange=rdu143DrawAvatarPreview;
+$('v11SavePrefs').onclick=()=>v11write('savePreferencesV11',{color:v11chosen,prefs:{
+  games:$('v11NotifyGames').checked,events:$('v11NotifyEvents').checked,avatarChoice:rdu143AvatarChoice.value
+}},()=>rdu143RenderProfileAvatar());
+const v11oldShowAvatar=showAvatar;
+function rdu143RenderProfileAvatar(){
+  const preference=v11hub?.mood.prefs?.avatarChoice;
+  const avatar=preference!=='meeple'&&rdu143StoredPhoto?rdu143StoredPhoto:w9role&&v11hub?v11meeple(v11hub.mood.color):'';
+  v11oldShowAvatar(avatar);
+  rdu143DrawAvatarPreview();
+}
+showAvatar=function(value){
+  rdu143StoredPhoto=value||'';
+  rdu143RenderProfileAvatar();
+};
 function rduMeeplePicker(onPick, optional=false) {
   const details = v11node('details',undefined,'rduMeeplePicker');
   const summary = v11node('summary',optional?'Choose a meeple (optional)':'Illustrated meeples');
@@ -847,6 +877,13 @@ function rduMeeplePicker(onPick, optional=false) {
   const grid = v11node('div',undefined,'rduMeepleGrid');
   const selected = v11node('p');
   selected.setAttribute('aria-live','polite');
+  const search=v11node('input');
+  search.type='search';
+  search.placeholder='Find a meeple in this collection';
+  search.setAttribute('aria-label','Find a meeple in this collection');
+  const filter=v11node('select');
+  filter.setAttribute('aria-label','Filter meeples by unlock status');
+  for(const [name,id] of [['All meeples','all'],['Unlocked','unlocked'],['Locked','locked']])filter.add(new Option(name,id));
   let value = '';
   function sync(next) {
     value = next;
@@ -859,31 +896,43 @@ function rduMeeplePicker(onPick, optional=false) {
     grid.replaceChildren();
     if (!details.open) return;
     for (const [id,name] of rduMeepleGroups[group.value]) {
+      const unlocked=rdu143MeepleAccessState?.unlocked.includes(id);
+      if(!name.toLowerCase().includes(search.value.trim().toLowerCase())||
+        (filter.value==='unlocked'&&!unlocked)||(filter.value==='locked'&&unlocked))continue;
       const button = v11btn(name,()=>{onPick(id);sync(id);});
+      const detail=!unlocked?(rdu143MeepleAccessState?.visible[id]||'Locked'):'';
+      if(detail)button.append(v11node('small',detail));
+      button.disabled=!unlocked;
       button.dataset.meeple=id;
       button.prepend(v11img({color:id}));
       grid.append(button);
     }
     sync(value);
   }
-  group.onchange=render;
-  details.ontoggle=render;
-  details.append(summary,label,selected,grid);
+  group.onchange=filter.onchange=search.oninput=render;
+  details.ontoggle=async()=>{
+    render();
+    if(!details.open||!w9role)return;
+    const epoch=w9epoch;
+    try{
+      const result=await w9api('rdu143Meeples',{operation:'catalog'});
+      if(epoch===w9epoch){rdu143MeepleAccessState=result;render();}
+    }catch(error){if(epoch===w9epoch)selected.textContent=error.message;}
+  };
+  details.append(summary,label,search,filter,selected,grid);
   if(optional) details.append(v11btn('Use the default',()=>{onPick('');sync('');}));
   return {details,sync};
 }
-let rduJoinMeeple='';
-const rduMeepleJoin = rduMeeplePicker(choice=>{rduJoinMeeple=choice;},true);
-$('nameForm').querySelector('button[type=submit]').before(rduMeepleJoin.details);
 const rduMeepleProfile = rduMeeplePicker(choice=>{
   v11chosen=choice;
+  rdu143DrawAvatarPreview();
   for (const button of $('v11Palette').children) button.setAttribute('aria-pressed','false');
 });
 $('v11Palette').after(rduMeepleProfile.details);
 const rduMeepleStyle = v11node('style',`
 .rduMeeplePicker{margin:.65rem 0}.rduMeeplePicker summary{cursor:pointer}
 .rduMeepleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:.45rem;margin:.5rem 0}
-.rduMeepleGrid button{white-space:normal;line-height:1.2;padding:.45rem}
+.rduMeepleGrid button:disabled img{filter:grayscale(1);opacity:.55}.rduMeepleGrid small{display:block}.rduMeepleGrid button{white-space:normal;line-height:1.2;padding:.45rem}
 .rduMeepleGrid button[aria-pressed=true]{outline:2px solid var(--primary);background:#453967;color:white}
 .rduMeepleGrid .v11avatar{display:block;width:68px;height:68px;object-fit:contain;border-radius:0;margin:0 auto .2rem}
 img[src*="/meeples/"]{object-fit:contain!important}
@@ -900,7 +949,7 @@ const v11eventPhotoBox=v11node('div',undefined,'v11photoControls');$('eventForm'
 // Provider linking requires the existing signed-in account. Never merge by unverified email.
 const apple=v11btn('Continue with Apple',()=>run(()=>signInWithPopup(auth,new OAuthProvider('apple.com')))),phoneArea=v11node('details',undefined,'v11compact');phoneArea.innerHTML='<summary>Continue with phone</summary><label>Phone number (include country code)<input id="v11Phone" type="tel" placeholder="+1 919 555 0123"></label><div id="v11Recaptcha"></div><button type="button" id="v11SendCode">Send verification code</button><label>SMS code<input id="v11Sms" inputmode="numeric" autocomplete="one-time-code"></label><button type="button" id="v11ConfirmCode">Verify & sign in</button><p id="v11PhoneStatus" role="status"></p>';$('google').after(apple,phoneArea);let v11confirmation=null,v11recaptcha=null,v11linkVerification=null,v11linkCaptcha=null;function v11captcha(id,old){if(old)old.clear();return new RecaptchaVerifier(auth,id,{size:'normal'});}$('v11SendCode').onclick=()=>run(async()=>{v11recaptcha=v11captcha('v11Recaptcha',v11recaptcha);v11confirmation=await signInWithPhoneNumber(auth,$('v11Phone').value.trim(),v11recaptcha);$('v11PhoneStatus').textContent='Code sent. Enter the SMS code.';});$('v11ConfirmCode').onclick=()=>run(async()=>{if(!v11confirmation)throw Error('Send a code first.');await v11confirmation.confirm($('v11Sms').value.trim());v11confirmation=null;});const v11links=v11details('Link another sign-in method');v11links.innerHTML='<summary>Link another sign-in method</summary><p>Link to this signed-in account to preserve your member ID. If a provider is already linked elsewhere, contact the President; do not create another member record.</p><button type="button" id="v11LinkGoogle">Link Google</button><button type="button" id="v11LinkApple">Link Apple</button><label>Phone number<input id="v11LinkPhone" type="tel" placeholder="+1…"></label><div id="v11LinkCaptcha"></div><button type="button" id="v11LinkSend">Send SMS code</button><label>SMS code<input id="v11LinkCode" inputmode="numeric"></label><button type="button" id="v11LinkConfirm">Link phone</button><p id="v11LinkStatus"></p>';$('page-profile').append(v11links);async function v11link(fn){try{await fn();$('v11LinkStatus').textContent='Sign-in method linked.';}catch(e){$('v11LinkStatus').textContent=e.code||e.message;}}$('v11LinkGoogle').onclick=()=>v11link(()=>linkWithPopup(auth.currentUser,new GoogleAuthProvider()));$('v11LinkApple').onclick=()=>v11link(()=>linkWithPopup(auth.currentUser,new OAuthProvider('apple.com')));let v11linkUID='';$('v11LinkSend').onclick=()=>v11link(async()=>{v11linkUID=auth.currentUser.uid;v11linkCaptcha=v11captcha('v11LinkCaptcha',v11linkCaptcha);v11linkVerification=await new PhoneAuthProvider(auth).verifyPhoneNumber($('v11LinkPhone').value.trim(),v11linkCaptcha);});$('v11LinkConfirm').onclick=()=>v11link(async()=>{if(!v11linkVerification||auth.currentUser.uid!==v11linkUID)throw Error('Send a new code.');await linkWithCredential(auth.currentUser,PhoneAuthProvider.credential(v11linkVerification,$('v11LinkCode').value.trim()));v11linkVerification=null;});
 const v11install=v11btn('Install app',async()=>{if(v11installPrompt){await v11installPrompt.prompt();v11installPrompt=null;}else alert('Android/Chrome: menu → Install app or Add to Home screen. iPhone/Safari: Share → Add to Home Screen. HTTPS is required.');});document.querySelector('footer').append(v11install);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();v11installPrompt=e;});if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
-const v11oldShow=w9show;w9show=function(page){if(page==='notifications'||page==='eventphotos'||page==='arrivals'){if(!w9role||page==='eventphotos'&&!['Admin','Officer'].includes(w9role)||page==='arrivals'&&!['Admin','Officer'].includes(w9role))return;v104visible(page);if(page==='notifications'){v11renderNotes();v11refresh();}else if(page==='arrivals'){v11arrivals();v11refresh();}else v11eventPhotoControls($('v11OfficerPhotos'));return;}const r=v11oldShow(page);if(['home','events','directory','profile'].includes(page))v11refresh();return r;};const v11oldApproved=w9approved;w9approved=function(role){v11publicTools.hidden=true;v11bell.hidden=false;v11oldApproved(role);if(['Admin','Officer'].includes(role))v103menu.append(v11btn('Event photos',()=>w9show('eventphotos')),v11btn('Expected arrivals',()=>w9show('arrivals')));v11refresh();};const v11oldReset=w9reset;w9reset=function(){v11oldReset();v11generation++;for(const d of document.querySelectorAll('dialog'))d.remove();v11hub=null;v11fetching=null;v11catalog=null;v11eventList=[];v11writing=false;v11assetCache.clear();v11moodBox.open=false;v11moodBox.replaceChildren(v11node('summary','🎲 This Meeple’s Feeling…'));v11HomeEvent.replaceChildren();v11bell.hidden=true;v11publicTools.hidden=false;$('v11Notes').replaceChildren();$('v11OfficerPhotos').replaceChildren();v11linkVerification=null;v11linkUID='';v11confirmation=null;rduJoinMeeple='';rduMeepleJoin.sync('');v11apply(v11pub.settings||{});};
+const v11oldShow=w9show;w9show=function(page){if(page==='notifications'||page==='eventphotos'||page==='arrivals'){if(!w9role||page==='eventphotos'&&!['Admin','Officer'].includes(w9role)||page==='arrivals'&&!['Admin','Officer'].includes(w9role))return;v104visible(page);if(page==='notifications'){v11renderNotes();v11refresh();}else if(page==='arrivals'){v11arrivals();v11refresh();}else v11eventPhotoControls($('v11OfficerPhotos'));return;}const r=v11oldShow(page);if(['home','events','directory','profile'].includes(page))v11refresh();return r;};const v11oldApproved=w9approved;w9approved=function(role){v11publicTools.hidden=true;v11bell.hidden=false;v11oldApproved(role);if(['Admin','Officer'].includes(role))v103menu.append(v11btn('Event photos',()=>w9show('eventphotos')),v11btn('Expected arrivals',()=>w9show('arrivals')));v11refresh();};const v11oldReset=w9reset;w9reset=function(){v11oldReset();v11generation++;for(const d of document.querySelectorAll('dialog'))d.remove();v11hub=null;v11fetching=null;v11catalog=null;v11eventList=[];v11writing=false;v11assetCache.clear();v11moodBox.open=false;v11moodBox.replaceChildren(v11node('summary','🎲 This Meeple’s Feeling…'));v11HomeEvent.replaceChildren();v11bell.hidden=true;v11publicTools.hidden=false;$('v11Notes').replaceChildren();$('v11OfficerPhotos').replaceChildren();v11linkVerification=null;v11linkUID='';v11confirmation=null;rdu143MeepleAccessState=null;v11apply(v11pub.settings||{});};
 setInterval(()=>{if(!document.hidden&&w9role&&!w9busy&&!v11writing&&!v11moodBox.open&&['home','events','notifications','directory'].includes(w9page)){// Avoid replacing an active RSVP or game search input while editing.
 if(document.activeElement?.matches('input,select,textarea')||document.querySelector('#v11HomeEvent details[open],#eventsList details[open]'))return;v11refresh();}},45000);w9public();
 
@@ -974,7 +1023,7 @@ function v111index(){
 v111awardSearch.oninput=v111index;const v111oldAwardEdit=$('awardEdit').onchange;$('awardEdit').onchange=()=>{v111oldAwardEdit();const icon=$('awardIcon').value;v111awardPic.removeAttribute('src');if(icon.startsWith('asset:'))w9api('awardArtworkV111',{assetID:icon.slice(6)}).then(r=>v111awardPic.src=r.data).catch(()=>{});else if(/^https:\/\//.test(icon))v111awardPic.src=icon;};
 const v111loadAwards=$('adminAwardLoad').onclick;$('adminAwardLoad').onclick=()=>{v111loadAwards();};const v111api=w9api;w9api=async function(a,f={}){const r=await v111api(a,f);if(a==='adminAchievements')setTimeout(v111index,0);if(/^(flagV103|addGame|updateGame|removeGame|bulkAddGames|importBGG|markPlayed)$/.test(a)){for(const [key,d] of v111drafts)if(!d.changes.size)v111drafts.delete(key);}if(a==='adminSaveAchievement'){w9awardsCache=[];setTimeout(()=>$('adminAwardLoad').click(),400);}return r;};
 const awardSection=$('awardForm').closest('.v103adminSection');const awardTile=[...adminTiles.children].find(x=>x.textContent.includes('Manage Achievements'));if(awardTile){const orig=awardTile.onclick;awardTile.onclick=()=>{orig();$('adminAwardLoad').click();};}
-function v111awardPopup(a,claim=false,preview=false,locked=false){if(claim&&v103awardDialog)return;const d=v11node('dialog',undefined,'v103dialog v111burst'),inner=v11node('div',undefined,'v111burstInner');if(claim)v103awardDialog=d;inner.append(v104token(a),v11node('h2',locked?'ACHIEVEMENT IN PROGRESS':a.hidden?'NEW HIDDEN ACHIEVEMENT!':'NEW ACHIEVEMENT!'),v11node('h3',a.name||'Achievement'),v11node('p',a.description||''));if(!locked)inner.append(v11node('h3','REWARD?'),v11node('p',a.reward||v104Reward));else inner.append(v11node('p',`${a.value||0} / ${a.target||1}`));d.append(inner);const b=v11btn(claim?'Claim My Badge!':'Close',async()=>{if(!claim){d.close();return;}b.disabled=true;try{await w9api('ackAwardV103',{achievementID:a.id});d.close();}catch(e){b.disabled=false;b.textContent='Try again';}},true);d.append(b);if(claim)d.append(v11btn('Mute pop-ups for now',async()=>{try{await w9api('saveMemberStateV111',{muteAwards:true});v111mute=true;d.close();}catch(e){b.textContent=e.message;}}));d.addEventListener('cancel',e=>{if(claim)e.preventDefault();});d.addEventListener('close',()=>{d.remove();if(claim){v103awardDialog=null;v103awardCheck(w9page==='achievements');}});document.body.append(d);d.showModal();}
+function v111awardPopup(a,claim=false,preview=false,locked=false){if(claim&&v103awardDialog)return;const d=v11node('dialog',undefined,'v103dialog v111burst'),inner=v11node('div',undefined,'v111burstInner');if(claim)v103awardDialog=d;inner.append(v104token(a),v11node('h2',locked?'ACHIEVEMENT IN PROGRESS':a.hidden?'NEW HIDDEN ACHIEVEMENT!':'NEW ACHIEVEMENT!'),v11node('h3',a.name||'Achievement'),v11node('p',a.description||''));if(!locked)inner.append(v11node('h3','REWARD?'),v11node('p',a.reward||v104Reward));if(!locked&&a.meepleRewards?.length){const rewards=v11node('div');rewards.append(v11node('h3','Meeples unlocked'));for(const id of a.meepleRewards){if(!rduMeepleOptions.has(id))continue;const img=v11img({color:id});img.alt=rduMeepleOptions.get(id);rewards.append(img);}inner.append(rewards);}if(locked)inner.append(v11node('p',`${a.value||0} / ${a.target||1}`));d.append(inner);const b=v11btn(claim?'Claim My Badge!':'Close',async()=>{if(!claim){d.close();return;}b.disabled=true;try{await w9api('ackAwardV103',{achievementID:a.id});d.close();}catch(e){b.disabled=false;b.textContent='Try again';}},true);d.append(b);if(claim)d.append(v11btn('Mute pop-ups for now',async()=>{try{await w9api('saveMemberStateV111',{muteAwards:true});v111mute=true;d.close();}catch(e){b.textContent=e.message;}}));d.addEventListener('cancel',e=>{if(claim)e.preventDefault();});d.addEventListener('close',()=>{d.remove();if(claim){v103awardDialog=null;v103awardCheck(w9page==='achievements');}});document.body.append(d);d.showModal();}
 function v111awardControls(){const root=$('awardList'),box=v11node('div',undefined,'v111line');box.append(v11btn(v111mute?'Unmute reward pop-ups':'Mute reward pop-ups',async()=>{try{await w9api('saveMemberStateV111',{muteAwards:!v111mute});v111mute=!v111mute;v103awardCheck(true);}catch(e){$('pageNotice').textContent=e.message;}}));if(v111pendingAwards.length)box.append(v11btn('Review '+v111pendingAwards.length+' new reward(s)',()=>v111awardPopup({...v111pendingAwards[0],...v111pendingAwards[0].original},true)));root.prepend(box);}
 const v111seatOld=v11seat;v11seat=function(p){const b=v111seatOld(p);if(p.status==='Maybe')b.classList.add('maybe');return b;};const v111tableOld=v11table;v11table=function(people){const t=v111tableOld(people);t.dataset.crowded=String(people.length>12);return t;};
 // Prevent a public deep link from opening a game page until approved (NFC link is retained in URL).
@@ -1245,6 +1294,7 @@ v101leaders=async function(){
     for(const player of data){
       const card=w9card(rows,player.rank+'. '+player.name,
         player.plays+' plays · '+player.wins+' wins · '+player.losses+' losses');
+      card.classList.add('rdu143ScoreRow');
       if(colors[player.rank])card.classList.add(colors[player.rank]);
       const title=card.querySelector('strong,h3,h4')||card.firstElementChild;
       for(const [flag,label,symbol] of [['werewolf','The Werewolf','🐺'],['villager','The Villager','🧑‍🌾']]){
@@ -1255,6 +1305,13 @@ v101leaders=async function(){
         else{icon.setAttribute('role','img');icon.setAttribute('aria-label',label);}
         title.append(icon);
       }
+      if(title&&player.id){
+        const name=v11btn(player.rank+'. '+player.name,()=>rdu143OpenMemberProfile(player.id));
+        const text=[...title.childNodes].find(node=>node.nodeType===Node.TEXT_NODE);
+        if(text)text.replaceWith(name);else title.prepend(name);
+      }
+      if(player.winningStreak)card.append(rdu143StreakBadge(player.winningStreak,true));
+      if(player.losingStreak)card.append(rdu143StreakBadge(player.losingStreak,false));
       if(player.movement!==undefined){
         const delta=player.movement;
         card.append(v11node('small',delta==='NEW'?'NEW':delta===0?'—':delta>0?'↑ +'+delta:'↓ '+delta,
@@ -1396,7 +1453,7 @@ const v12oldReset=w9reset;w9reset=function(){v12oldReset();v12selectedEvent='';v
 
 
 // RDU Gaming 13.0 LIVE: compact homepage, role-aware More screen, release walkthrough.
-const V13_VERSION='14.2 LIVE';
+const V13_VERSION='14.3 LIVE';
 const v13priorSeat=v11seat;v11seat=function(p){const b=v13priorSeat(p);if(p.eta)b.append(v11node('small',v11time(p.eta).replace(' ET',''),'v13seatETA'));return b;};
 let v13AdminUpcoming=5,v13AdminPast=5,v13ChatUnread=0,v13eventLimit=5,v13ReleasePrompt=false,v13SeenLocal=false,v13LogOffset=0,v13LogOptions=null,v13logSeq=0;
 const v13morePage=v102page('more','More','<div id="v13MoreMenu" class="v13MoreMenu"></div>');$('tile-more').remove();
@@ -1433,7 +1490,7 @@ const v13notes=v11renderNotes;v11renderNotes=function(){v13notes();const root=$(
 const v13refresh=v11refresh;v11refresh=async function(force=false){await v13refresh(force);if(w9role){v13bellRender();if(w9page==='notifications')v11renderNotes();}};
 const v13awardCheck=v103awardCheck;v103awardCheck=async function(draw=false){await v13awardCheck(draw);if(w9role)v13bellRender();};
 // Update the full new-member tutorial and provide a once-per-release prompt for returning accounts.
-v111steps.splice(0,v111steps.length,...[['Home & upcoming events','Open one of the first five upcoming events or select Show More. Choose Going, Maybe or Not Going. Only the President sees declines. Going or Maybe reveals the table.','home'],['Event details','Open a date to see attendees, games on the table, arrival times, event chat, and payments when enabled.','events'],['Mood & Who’s First?','Use the equal-sized controls above to update your feeling and next-event ETA or randomly choose the first player.','home'],['My Profile','Open More to set your display name, photo, fallback meeple and privacy preferences.','profile'],['Game Library','Open More → Game Library. Browse artwork or compact lists and filter by mechanic, category or other criteria.','library'],['NFC game tags','Tap a game tag to open its details. Watch the tutorial or open AI rules on this device when available. The President can also send these to the game room and check the TV after the command is queued.','library'],['Log Game','Choose a game and date, start or join a numbered session, then enter a score or Win/Lose.','log'],['My Gaming Activity','From More, select favorite, played, teaching and owned games; save all your selections together.','gaming'],['Achievements & rankings','Use the bottom bar to view earned badges and leaderboards.','achievements'],['More & notifications','Find members, messages, gallery uploads, Venmo, FAQs and support in More. Use the bell for notifications and the Discord logo to open Discord.','more']]);
+v111steps.splice(0,v111steps.length,...[['Home & upcoming events','Open one of the first five upcoming events or select Show More. Choose Going, Maybe or Not Going. Only the President sees declines. Going or Maybe reveals the table.','home'],['Event details','Open a date to see attendees, games on the table, arrival times, event chat, and payments when enabled.','events'],['Mood & Who’s First?','Use the equal-sized controls above to update your feeling and next-event ETA or randomly choose the first player.','home'],['My Profile','Open My Profile from the main navigation to see your gaming activity, achievements and appearance settings.','profile'],['Game Library','Open More → Game Library. Browse artwork or compact lists and filter by mechanic, category or other criteria.','library'],['NFC game tags','Tap a game tag to open its details. Watch the tutorial or open AI rules on this device when available. The President can also send these to the game room and check the TV after the command is queued.','library'],['Log Game','Choose a game and date, start or join a numbered session, then enter a score or Win/Lose.','log'],['My Gaming Activity','From More, select favorite, played, teaching and owned games; save all your selections together.','gaming'],['Achievements & rankings','Use the bottom bar to view earned badges and leaderboards.','achievements'],['More & notifications','Find members, messages, gallery uploads, Venmo, FAQs and support in More. Use the bell for notifications and the Discord logo to open Discord.','more']]);
 const V13_CHANGES=[
   ['Event updates','Schedule events in quarter-hour increments, preview their end time, and use the event photo, theme and requested-item controls.'],
   ['Game Champions','Collect a badge for the first recorded win in each game.'],
@@ -1441,6 +1498,9 @@ const V13_CHANGES=[
   ['Log team and cooperative games','Pick a game type. Use Quick Team Setup to assign players, choose winning teams and record neutral outcomes.'],
   ['Save a reusable guest','Enter a guest name and save it for future sessions. Guests can be linked to a registered account by the President.'],
   ['Review the standings','Switch among season, yearly and all-time standings. Sort by a visible statistic while keeping each player’s official rank.'],
+  ['Your new profile','Open My Profile for game statistics, playing and logging history, achievements, and Customize Myself.'],
+  ['Earn collectible meeples','Some illustrated meeples unlock when you earn an associated achievement. Browse the gallery in Customize Myself.'],
+  ['Continuous streaks','The leaderboard marks the longest active qualifying win and loss streaks. They carry across seasons.'],
   ['Browse the Game Library','Use artwork or compact list view with quick game facts and search filters. Library results and existing NFC tags open the same game page.'],
   ['Track a game','Use Track This Game to open Log Game with that title selected. Your existing sessions, scores, and rankings stay together.'],
   ['Scan a game tag','Existing tags open the game on RDU Gaming. Pick Watch Tutorial on This Device or AI Rules on This Device when available.'],
@@ -2021,14 +2081,27 @@ async function rduOpenEventTheme(eventId){
     }
     for(const field of fields)field.oninput=show;gradient.onchange=borderStyle.onchange=show;
     const remembered=rduSuggestionSelect([],'','Choose a saved theme');
-    let saved={};
-    try{saved=JSON.parse(localStorage.getItem('rdu-event-themes')||'{}');}catch{}
+    const {presets:stored}=await w9api('rdu143ThemePresets',{operation:'list'});
+    if(!dialog.isConnected)return;
+    const saved=new Map((stored||[]).map(item=>[item.name,item.style]));
+    try{
+      const old=JSON.parse(localStorage.getItem('rdu-event-themes')||'{}');
+      for(const [name,values] of Object.entries(old))if(Array.isArray(values)&&!saved.has(name)){
+        saved.set(name,Object.fromEntries(colors.map((key,i)=>[key,values[i]||''])));
+      }
+    }catch{}
     function refreshSaved(){
       remembered.replaceChildren(new Option('Choose a saved theme',''));
-      for(const name of Object.keys(saved).sort())remembered.add(new Option(name,name));
+      for(const name of [...saved.keys()].sort())remembered.add(new Option(name,name));
     }
     refreshSaved();
-    remembered.onchange=()=>{if(saved[remembered.value])assign(saved[remembered.value]);};
+    remembered.onchange=()=>{
+      const style=saved.get(remembered.value);
+      if(!style)return;
+      borderStyle.value=style.borderStyle||'solid';
+      gradient.checked=!!style.gradientEnd;
+      assign(colors.map(key=>style[key]));
+    };
     const save=v11btn('Save event theme',async()=>{
       save.disabled=true;
       try{
@@ -2038,13 +2111,18 @@ async function rduOpenEventTheme(eventId){
         await v11refresh(true);dialog.close();
       }catch(error){status.textContent=error.message;save.disabled=false;}
     },true);
-    root.append(presets,rduSuggestionLabel('Saved themes on this device',remembered),
-      v11btn('Save as reusable theme',()=>{
-        const name=prompt('Name this theme');
-        if(!name?.trim())return;
-        saved=Object.fromEntries(Object.entries(saved));
-        Object.defineProperty(saved,name.trim(),{value:fields.map(field=>field.value),enumerable:true,configurable:true});
-        localStorage.setItem('rdu-event-themes',JSON.stringify(saved));refreshSaved();
+    root.append(presets,rduSuggestionLabel('Saved themes',remembered),
+      v11btn('Save as reusable theme',async()=>{
+        const name=prompt('Name this theme')?.trim();
+        if(!name)return;
+        const style=Object.fromEntries(colors.map((key,i)=>[key,fields[i].value]));
+        style.borderStyle=borderStyle.value;
+        if(!gradient.checked)style.gradientEnd='';
+        try{
+          await w9api('rdu143ThemePresets',{operation:'save',name,style});
+          saved.set(name,style);refreshSaved();remembered.value=name;
+          status.textContent='Theme saved across devices.';
+        }catch(error){status.textContent=error.message;}
       }),...fields.map((field,index)=>rduSuggestionLabel(['Border','Card background','Accent','Header background','Title','Description text','Button background','Button text','Gradient end'][index],field)),rduSuggestionLabel('Border style',borderStyle),rduSuggestionLabel('Use background gradient',gradient),preview,save);
     assign(colors.map((key,index)=>existing[key]||RDU_EVENT_PALETTES.Standard[index]));
   }catch(error){status.textContent=error.message;}
@@ -2200,8 +2278,705 @@ adminTiles.append(v11btn('Game Champions',async()=>{
   }catch(error){status.textContent=error.message;}
 }));
 
+
+
+for(const [label,id] of [['Longest qualifying winning streak','longestWin'],['Longest qualifying losing streak','longestLoss']]){
+  $('awardMetric').add(new Option(label,id));
+  v104defs[id]='Uses qualifying results played on or after November 28, 2026.';
+}
+const rdu143MetricSymbols={plays:'🎲',wins:'🏆',losses:'↘',distinct:'♟',rsvps:'✓',teach:'✎',owned:'▣',
+  category:'▤',mechanic:'⚙',designer:'✐',publisher:'▧',manual:'★',attendance:'◷',
+  tutorial:'📘',tutorial_skip:'↪',tutorial_recovery:'⤺',longestWin:'🔥',longestLoss:'🌧'};
+const rdu143PreviousAwardToken=v104token;
+v104token=function(award){
+  const token=rdu143PreviousAwardToken(award);
+  if(award.artTier&&!award.icon){
+    token.textContent=rdu143MetricSymbols[award.artMetric||award.metric]||'★';
+    token.classList.add('rdu143Tier'+award.artTier);
+    token.setAttribute('role','img');
+    token.setAttribute('aria-label',award.artTier+' '+(award.metric||'achievement')+' artwork');
+  }
+  return token;
+};
+const rdu143RegistrationLink=v11node('p',undefined,'rdu143CreateAccount');
+const rdu143JoinLink=v11node('a','create an account');
+rdu143JoinLink.href='#login';
+rdu143JoinLink.onclick=event=>{
+  event.preventDefault();
+  $('login').hidden=false;
+  $('login').scrollIntoView({behavior:'smooth'});
+  $('email').focus();
+};
+rdu143RegistrationLink.append('For full access, ',rdu143JoinLink,'.');
+$('topLogin').after(rdu143RegistrationLink);
+const rdu143PendingDiscord=v11node('div');
+$('memberStatus').after(rdu143PendingDiscord);
+function rdu143DiscordLink(url){
+  const link=v11node('a','Join our Discord');
+  link.href=url;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  return link;
+}
+function rdu143RenderMembership(result){
+  rdu143PendingDiscord.replaceChildren();
+  rdu143PushPending.replaceChildren();
+  if(result.status!=='Pending')return;
+  rdu143PushPreferences(rdu143PushPending);
+  if(result.discord)rdu143PendingDiscord.append(rdu143DiscordLink(result.discord));
+  if(!result.registered)return;
+  const dialog=v11node('dialog',undefined,'v103dialog');
+  dialog.append(v11node('h2','You’re almost in!'),
+    v11node('p','Thank you for registering with RDU Gaming.'),
+    v11node('p',result.notified?'Joey has been notified. You’ll have full access once your account is approved.':'Your application is pending review. You’ll have full access once it’s approved.'));
+  if(result.discord)dialog.append(rdu143DiscordLink(result.discord));
+  dialog.append(v11btn('Close',()=>dialog.close(),true));
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+const rdu143Profile=$('page-profile');
+const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs');
+rdu143Tabs.setAttribute('aria-label','My Profile sections');
+const rdu143Panels=new Map();
+const rdu143TabLabels=['Overview','Game Stats','Game History','My Achievements','My Games','Customize Myself'];
+const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
+rdu143ProfileHeading.textContent='My Profile';
+rdu143ProfileHeading.after(rdu143Tabs);
+for(const label of rdu143TabLabels){
+  const panel=v11node('div',undefined,'rdu143ProfilePanel');
+  const button=v11btn(label,()=>rdu143ShowProfileTab(label));
+  rdu143Panels.set(label,{button,panel});
+  rdu143Tabs.append(button);
+  rdu143Profile.append(panel);
+}
+const rdu143Panel=label=>rdu143Panels.get(label).panel;
+const rdu143Overview=rdu143Panel('Overview');
+const rdu143Customize=rdu143Panel('Customize Myself');
+rdu143Overview.append($('profileName'),v112title,$('avatar'));
+rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
+const rdu143Requests=v11node('section');
+rdu143Customize.append(rdu143Requests);
+
+const rdu143Awards=$('page-achievements');
+rdu143Awards.classList.remove('view');
+rdu143Awards.hidden=false;
+rdu143Panel('My Achievements').append(rdu143Awards);
+const rdu143Games=rdu143Panel('My Games');
+const rdu143Owned=$('ownedCount').closest('.profile-grid');
+if(rdu143Owned){const heading=rdu143Owned.previousElementSibling;if(heading?.tagName==='H2')rdu143Games.append(heading);rdu143Games.append(rdu143Owned);}
+const rdu143PrivacyHeading=[...rdu143Profile.children].find(node=>node.textContent==='Privacy & contact');
+if(rdu143PrivacyHeading){
+  const description=rdu143PrivacyHeading.nextElementSibling;
+  rdu143Customize.prepend(rdu143PrivacyHeading,description);
+}
+
+for(const [label,page] of [['Favorites','favorites'],['Owned','collection'],['Played','played'],['Can teach','teach']]){
+  rdu143Games.append(v11btn(label,()=>w9show(page)));
+}
+
+function rdu143RequestAction(operation, fields={}){
+  return w9api('rdu143ProfileRequests',{operation,...fields});
+}
+async function rdu143RenderRequests(){
+  const epoch=w9epoch;
+  rdu143Requests.textContent='Loading profile requests…';
+  try{
+    const {name,title,items}=await rdu143RequestAction('mine');
+    if(epoch!==w9epoch)return;
+    rdu143Requests.replaceChildren();
+    for(const [kind,current] of [['name',name],['title',title]]){
+      const root=v11node('div');
+      root.append(v11node('h3','Request '+kind+' change'),v11node('p','Current '+kind+': '+current));
+      const recent=items.find(item=>item.kind===kind);
+      if(recent)root.append(v11node('p','Latest request: '+recent.status+' · '+(recent.decisionValue||recent.value)));
+      const status=v11node('p');
+      status.setAttribute('role','status');
+      const run=async(button,operation,fields)=>{
+        button.disabled=true;
+        try{await rdu143RequestAction(operation,fields);if(epoch===w9epoch)rdu143RenderRequests();}
+        catch(error){status.textContent=error.message;button.disabled=false;}
+      };
+      if(recent?.status==='Pending'){
+        const cancel=v11btn('Cancel pending '+kind+' request',()=>run(cancel,'cancel',{id:recent.id}));
+        root.append(cancel);
+      }else{
+        const value=v11node('input'),notes=v11node('textarea');
+        value.maxLength=80;
+        notes.maxLength=500;
+        const field=v11node('label','Requested '+kind);
+        const explanation=v11node('label','Explanation (optional)');
+        field.append(value);
+        explanation.append(notes);
+        const submit=v11btn('Submit '+kind+' request',()=>run(submit,'submit',{kind,value:value.value,explanation:notes.value}),true);
+        root.append(field,explanation,submit);
+      }
+      root.append(status);
+      rdu143Requests.append(root);
+    }
+  }catch(error){if(epoch===w9epoch)rdu143Requests.textContent=error.message;}
+}
+
+const rdu143RequestManager=v11node('details');
+$('admin').prepend(rdu143RequestManager);
+rdu143RequestManager.ontoggle=()=>{if(rdu143RequestManager.open)rdu143RenderRequestManager();};
+let rdu143Managing=false;
+async function rdu143RenderRequestManager(){
+  if(w9role!=='Admin'||rdu143Managing)return;
+  rdu143Managing=true;
+  const epoch=w9epoch;
+  try{
+    const {items,pending}=await rdu143RequestAction('manage');
+    if(epoch!==w9epoch)return;
+    rdu143RequestManager.replaceChildren(v11node('summary','Profile Change Requests'+(pending?' ('+pending+')':'')));
+    if(!rdu143RequestManager.open)return;
+    for(const item of items){
+      const card=v11node('article',undefined,'record');
+      card.append(v11img(item),v11node('h3',item.name),v11node('p',item.title+' · '+item.kind+' · '+item.status),
+        v11node('p',item.value),v11node('p',w9localDate(item.submittedAt)));
+      if(item.explanation)card.append(v11node('p',item.explanation));
+      if(item.status==='Pending'){
+        const value=v11node('input'),note=v11node('textarea'),status=v11node('p');
+        value.value=item.value;
+        value.maxLength=80;
+        note.maxLength=500;
+        const edit=v11node('label','Approved value'),privateNote=v11node('label','Private note (optional)');
+        edit.append(value);privateNote.append(note);
+        const decide=async decision=>{
+          approve.disabled=decline.disabled=true;
+          try{
+            await rdu143RequestAction('decide',{id:item.id,decision,value:value.value,note:note.value});
+            if(epoch===w9epoch)await rdu143RenderRequestManager();
+          }catch(error){status.textContent=error.message;approve.disabled=decline.disabled=false;}
+        };
+        const approve=v11btn('Approve',()=>decide('Approved')),decline=v11btn('Decline',()=>decide('Declined'));
+        card.append(edit,privateNote,approve,decline,status);
+      }else{
+        if(item.decisionValue)card.append(v11node('p','Approved as '+item.decisionValue));
+        if(item.note)card.append(v11node('p','Private note: '+item.note));
+      }
+      rdu143RequestManager.append(card);
+    }
+  }catch(error){
+    if(epoch===w9epoch)rdu143RequestManager.replaceChildren(v11node('summary','Profile Change Requests'),v11node('p',error.message));
+  }finally{rdu143Managing=false;}
+}
+rdu143RequestManager.append(v11node('summary','Profile Change Requests'));
+
+
+const rdu143RewardManager=v11node('details');
+rdu143RewardManager.append(v11node('summary','Achievement meeple rewards'));
+$('admin').prepend(rdu143RewardManager);
+rdu143RewardManager.ontoggle=async()=>{
+  if(!rdu143RewardManager.open||w9role!=='Admin')return;
+  const epoch=w9epoch;
+  const status=v11node('p','Loading achievements…');
+  rdu143RewardManager.replaceChildren(v11node('summary','Achievement meeple rewards'),status);
+  try{
+    const {achievements,rewards}=await w9api('rdu143Meeples',{operation:'manage'});
+    if(epoch!==w9epoch)return;
+    const choice=v11node('select'),options=v11node('div');
+    const field=v11node('label','Achievement');
+    field.append(choice);
+    for(const entry of achievements)choice.add(new Option(entry.name,entry.id));
+    function render(){
+      options.replaceChildren();
+      const ids=new Set(rewards[choice.value]||[]);
+      for(const [group,entries] of Object.entries(rduMeepleGroups)){
+        const section=v11node('details');
+        section.append(v11node('summary',group));
+        for(const [id,name] of entries){
+          const label=v11node('label',name),box=v11node('input');
+          box.type='checkbox';box.value=id;box.checked=ids.has(id);
+          label.prepend(box);section.append(label);
+        }
+        options.append(section);
+      }
+    }
+    choice.onchange=render;
+    render();
+    const save=v11btn('Save meeple rewards',async()=>{
+      const achievementID=choice.value,ids=Array.from(options.querySelectorAll(':checked'),node=>node.value);
+      save.disabled=true;choice.disabled=true;
+      try{
+        await w9api('rdu143Meeples',{operation:'save',achievementID,ids});
+        if(epoch===w9epoch){rewards[achievementID]=ids;status.textContent='Meeple rewards saved.';}
+      }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
+      finally{save.disabled=false;choice.disabled=false;}
+    },true);
+    status.textContent='';
+    rdu143RewardManager.append(field,options,save);
+    rdu143RewardManager.append(status);
+  }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
+};
+const rdu143Summary=v11node('div');
+rdu143Overview.append(rdu143Summary);
+let rdu143SelectedTab='Overview';
+function rdu143OpenMemberProfile(id){
+  return w9run(async()=>{
+    const {profile}=await w9api('rdu143MemberProfile',{memberID:id});
+    const dialog=v11node('dialog',undefined,'v103dialog');
+    const role=profile.role==='Admin'?'President':profile.role;
+    dialog.append(v11img(profile),v11node('h2',profile.name),v11node('p',[profile.title,role].filter(Boolean).join(' · ')));
+    if(profile.bio)dialog.append(v11node('p',profile.bio));
+    if(profile.stats)dialog.append(v11node('p',profile.stats.plays+' plays · '+profile.stats.wins+' wins · '+profile.stats.losses+' losses'));
+    dialog.append(v11btn('Close',()=>dialog.close()));
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);dialog.showModal();
+  });
+}
+function rdu143StreakBadge(count,winning){
+  const label=winning?'Current Win Streak Champion':'Current Losing Streak';
+  const badge=v11node('details',undefined,'rdu143StreakBadge');
+  badge.append(v11node('summary',(winning?'🔥 ':'🌧 ')+count),v11node('p',label+' · '+count+' consecutive '+(winning?'wins':'losses')));
+  return badge;
+}
+function rdu143StatCards(stats){
+  const grid=v11node('div',undefined,'profile-grid');
+  for(const [title,value] of [['Plays',stats.plays],['Wins',stats.wins],['Losses',stats.losses],['Medaled',stats.medals],
+    ['Win Rate',stats.winRate==null?'—':(stats.winRate*100).toFixed(1)+'%'],
+    ['Average Finish',stats.averageFinish==null?'—':stats.averageFinish.toFixed(2)]]){
+    if(title==='Medaled'&&stats.medalCounts){
+      const details=v11node('details',undefined,'record');
+      details.append(v11node('summary','Medaled · '+value),
+        v11node('p',Object.entries(stats.medalCounts).map(([medal,count])=>medal+' '+count).join(' · ')));
+      grid.append(details);
+    }else w9card(grid,title,String(value??0));
+  }
+  return grid;
+}
+function rdu143HistoryEntry(row,history){
+  const card=v11node('article',undefined,'record');
+  if(/^\d+$/.test(String(row.bggID))||row.gameID&&row.name!=='Unknown game'){
+    card.append(v11btn(row.name,()=>v10open({bggID:String(row.bggID||'')},{gameID:row.gameID,name:row.name,bggID:String(row.bggID||''),image:row.image})));
+  }else card.append(v11node('h3',row.name));
+  if(/^https:\/\//i.test(row.image)){
+    const image=v11node('img');
+    image.src=row.image;image.alt='';image.loading='lazy';image.className='rdu143HistoryArt';card.prepend(image);
+  }
+  if(history)card.append(v11node('p',[row.date,row.mode,row.outcome,row.place?'Place '+row.place:'',
+    row.score!=null&&row.score!==''?'Score '+row.score:'',row.medal?row.medal+' medal':'',row.team].filter(Boolean).join(' · ')));
+  else card.append(rdu143StatCards(row),v11node('p','First play '+row.first+' · Latest play '+row.latest),
+    ...(row.champion?[v11node('p','Game Champion badge earned')]:[]),
+    ...(row.scores.length?[v11node('p','Recorded scores '+row.scores.join(', '))]:[]));
+  return card;
+}
+async function rdu143ProfileSummary(panel,label){
+  const epoch=w9epoch,history=label==='Game History',overview=label==='Overview';
+  const form=v11node('form'),content=v11node('div'),list=v11node('div'),status=v11node('p');
+  const select=(label,options)=>{
+    const field=v11node('label',label),input=v11node('select');
+    for(const [caption,value] of options)input.add(new Option(caption,value));
+    field.append(input);form.append(field);
+    return input;
+  };
+  panel.replaceChildren();
+  const period=!history&&!overview?select('Period',[['All-Time','all-time'],['Season','season'],['Yearly','year']]):null;
+  const historyType=history?select('History',[['Games I Played','played'],['Games I Logged','logged']]):null;
+  const mode=history?select('Game type',[['All modes',''],['Competitive','Competitive'],['Cooperative win','Everybody Won'],
+    ['Cooperative loss','Everybody Lost'],['Team vs. Team','Team vs. Team']]):null;
+  const outcome=history?select('Result',[['All results',''],['Victories','Win'],['Losses','Loss']]):null;
+  const direction=history?select('Sort by date',[['Newest first','recent'],['Oldest first','oldest']]):null;
+  const date=label=>{
+    const input=v11node('input'),field=v11node('label',label);
+    input.type='date';field.append(input);form.append(field);return input;
+  };
+  const from=history?date('From'):null,to=history?date('Through'):null;
+  const search=v11node('input'),searchLabel=v11node('label','Game name');
+  search.type='search';searchLabel.append(search);form.append(searchLabel);
+  const apply=v11node('button','Apply filters');
+  apply.type='submit';form.append(apply);
+  const more=v11btn('Show more',()=>load(offset));
+  more.hidden=true;
+  status.setAttribute('role','status');
+  if(!overview)panel.append(form);
+  panel.append(content,status,list,more);
+  let sequence=0,offset=0;
+  async function load(start=0){
+    const ticket=++sequence;
+    status.textContent='Loading…';more.hidden=true;
+    if(!start)list.replaceChildren();
+    try{
+      const response=await w9api('rdu143ProfileActivity',{
+        period:period?.value,view:overview?'summary':history?'history':'games',query:search.value,offset:start,
+        logOnly:historyType?.value==='logged',mode:mode?.value,outcome:outcome?.value,
+        from:from?.value,to:to?.value,ascending:direction?.value==='oldest'
+      });
+      if(epoch!==w9epoch||ticket!==sequence)return;
+      const {summary,memberSince,role,streaks,leadingWin,leadingLoss,rows=[],total=0}=response;
+      if(!history&&!start){
+        content.replaceChildren();
+        if(overview)content.append(v11node('p',(role==='Admin'?'President':role)+(memberSince?' · Member since '+String(memberSince).slice(0,10):'')));
+        content.append(rdu143StatCards(summary));
+        if(overview){
+          if(response.rank)content.append(v11node('p','Current season rank #'+response.rank));
+          for(const distinction of response.distinctions||[])content.append(v11node('p','Temporary distinction · '+distinction));
+          for(const [title,rows] of [['Recent achievements',response.recentAwards],['Recent Game Champion badges',response.recentChampions]]){
+            if(!rows?.length)continue;
+            content.append(v11node('h3',title),...rows.map(row=>v11node('p',row.name+(row.date?' · '+row.date:''))));
+          }
+          content.append(v11btn('Browse achievements',()=>rdu143ShowProfileTab('My Achievements')),
+            v11btn('Browse history',()=>rdu143ShowProfileTab('Game History')));
+        }
+
+        if(!overview){
+          content.append(v11node('p','Unique games played '+summary.uniquePlayed+' · Unique games won '+summary.uniqueWon+' · Sessions logged '+summary.logged));
+          for(const [name,key] of [['Competitive','competitive'],['Cooperative','cooperative'],['Team vs. Team','team']]){
+            const stats=summary[key];
+            content.append(v11node('h3',name),rdu143StatCards(stats));
+          }
+        }
+        if(streaks){
+          content.append(v11node('h3','Continuous streaks'),
+            v11node('p',streaks.currentUncertain?'Current streak needs same-day play order confirmation.':
+              'Current wins '+streaks.currentWin+' · Current losses '+streaks.currentLoss),
+            v11node('p','Longest wins '+streaks.longestWin+' · Longest losses '+streaks.longestLoss));
+          if(leadingWin)content.append(rdu143StreakBadge(streaks.currentWin,true));
+          if(leadingLoss)content.append(rdu143StreakBadge(streaks.currentLoss,false));
+        }
+      }
+      for(const row of rows)list.append(rdu143HistoryEntry(row,history));
+      offset=start+rows.length;more.hidden=offset>=total;
+      status.textContent=!overview&&!total?'No matching games.':'';
+    }catch(error){if(epoch===w9epoch&&ticket===sequence)status.textContent=error.message;}
+  }
+  form.onsubmit=event=>{event.preventDefault();load();};
+  if(period)period.onchange=()=>load();
+  if(historyType)historyType.onchange=()=>load();
+  await load();
+}
+
+function rdu143ShowProfileTab(label){
+  rdu143SelectedTab=label;
+  for(const [name,{button,panel}] of rdu143Panels){
+    const active=name===label;
+    button.setAttribute('aria-pressed',String(active));
+    panel.hidden=!active;
+  }
+  if(label==='Overview')rdu143ProfileSummary(rdu143Summary,label);
+  if(['Game Stats','Game History'].includes(label))rdu143ProfileSummary(rdu143Panel(label),label);
+  if(label==='My Achievements')w9loadAwards();
+  if(label==='Customize Myself'){rdu143RenderRequests();rdu143PushPreferences(rdu143PushProfile);}
+}
+v112iconPaths.Profile='<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>';
+v112navButton(v13awardNav,'Profile','My Profile');
+v13awardNav.onclick=()=>w9show('profile');
+const rdu143PreviousShow=w9show;
+w9show=function(page){
+  const wasProfile=w9page==='profile';
+  const result=rdu143PreviousShow(page==='achievements'?'profile':page);
+  if(w9role&&w9page==='profile'&&(page==='profile'||page==='achievements')){
+    v13awardNav.setAttribute('aria-current','page');
+    rdu143ShowProfileTab(page==='achievements'?'My Achievements':wasProfile?rdu143SelectedTab:'Overview');
+  }
+  if(w9role==='Admin'&&page==='admin'&&w9page==='admin')rdu143RenderRequestManager();
+  return result;
+};
+const rdu143Style=v11node('style',`
+.rdu143ProfileTabs{display:flex;gap:5px;overflow-x:auto;padding:.3rem 0 .65rem}
+.rdu143ProfileTabs button{flex:0 0 auto;white-space:nowrap}
+.rdu143ProfileTabs [aria-pressed=true]{background:var(--primary);color:#171421}
+.rdu143ProfilePanel{margin-block:.5rem}
+.v111burst{padding:8px!important;max-height:calc(100dvh - 20px);overflow:auto!important;box-sizing:border-box}
+.v111burstInner{padding:clamp(42px,12vw,68px) clamp(30px,10vw,60px)!important;overflow-wrap:anywhere}
+.v111burstInner h2{font-family:Impact,'Arial Black',sans-serif;font-size:clamp(1.45rem,6vw,2.8rem);line-height:1.05}
+.token.rdu143TierBronze{background:#6b3629!important;color:#ffe1b8!important}
+.token.rdu143TierSilver{background:#43526c!important;color:#f0f4ff!important}
+.token.rdu143TierGold{background:#695011!important;color:#fff1a6!important}
+.rdu143HistoryArt{width:56px;height:56px;object-fit:contain;float:right}
+.rdu143StreakBadge{display:inline-block;margin:.25rem}
+.rdu143ScoreRow{border:2px solid #64558a!important;border-radius:0!important;box-shadow:inset 0 0 0 2px #181424;outline-offset:2px}
+#page-leaderboards h2{font-family:monospace;letter-spacing:.12em;text-transform:uppercase}
+.rdu143CreateAccount{flex:0 0 100%;text-align:center;font-size:.9rem}
+`);
+document.head.append(rdu143Style);
+
+async function rdu143OpenArtworkManager(){
+  const dialog=v11node('dialog',undefined,'v103dialog'),root=v11node('div'),notice=v11node('p');
+  dialog.append(v11node('h2','Default Achievement Artwork'),root,notice,v11btn('Close',()=>dialog.close()));
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+  try{
+    const {metrics,defaults,achievements}=await w9api('rdu143MetricArt',{operation:'manage'});
+    if(!dialog.isConnected)return;
+    const mode=rduSuggestionSelect(['Metric default','Individual override'],'Metric default');
+    const tier=rduSuggestionSelect(['Bronze','Silver','Gold'],'Bronze'),choice=v11node('select'),image=v11node('input'),preview=v11node('div');
+    const file=v11node('input');
+    file.type='file';file.accept='image/png,image/jpeg,image/webp';
+    image.placeholder='HTTPS URL or existing artwork reference';
+    const selected=()=>achievements.find(item=>item.id===choice.value);
+    const metric=()=>mode.value==='Metric default'?choice.value:selected()?.metric;
+    function draw(){
+      const sample={metric:metric(),artTier:tier.value,icon:image.value||defaults[metric()+'|'+tier.value]};
+      preview.replaceChildren(v104token(sample),v11btn('Preview notification',()=>v111awardPopup({...sample,
+        name:selected()?.name||metrics[metric()],description:'Artwork preview',reward:'Preview'},false,true)));
+    }
+    function refresh(){
+      if(mode.value==='Individual override'){
+        tier.value=selected()?.tier||'Bronze';image.value=selected()?.override||'';
+      }else image.value=defaults[metric()+'|'+tier.value]||'';
+      draw();
+    }
+    mode.onchange=()=>{
+      choice.replaceChildren();
+      for(const [id,name] of mode.value==='Metric default'?Object.entries(metrics):achievements.map(item=>[item.id,item.name])){
+        choice.add(new Option(name,id));
+      }
+      refresh();
+    };
+    choice.onchange=refresh;tier.onchange=()=>mode.value==='Metric default'?refresh():draw();image.oninput=draw;
+    const save=v11btn('Save artwork',async()=>{
+      save.disabled=true;
+      try{
+        const custom=mode.value==='Individual override';
+        let reference=image.value.trim();
+        if(file.files[0]){
+          const {icon}=await w9api('saveAwardArtworkV111',{data:await v11compress(file.files[0],1)});
+          if(!icon)throw Error('Artwork upload did not return a reference.');
+          reference=icon;
+        }
+        await w9api('rdu143MetricArt',{operation:custom?'saveAssignment':'saveDefault',id:choice.value,metric:metric(),tier:tier.value,image:reference});
+        if(custom){selected().override=reference;selected().tier=tier.value;}
+        else defaults[metric()+'|'+tier.value]=reference;
+        file.value='';image.value=reference;
+        draw();notice.textContent='Artwork saved.';
+      }catch(error){notice.textContent=error.message;}
+      finally{save.disabled=false;}
+    },true);
+    root.append(rduSuggestionLabel('Apply to',mode),rduSuggestionLabel('Metric or achievement',choice),
+      rduSuggestionLabel('Artwork tier',tier),rduSuggestionLabel('Artwork reference',image),
+      rduSuggestionLabel('Upload artwork',file),preview,v11btn('Restore default artwork',()=>{image.value='';file.value='';draw();}),save);
+    mode.onchange();
+  }catch(error){notice.textContent=error.message;}
+}
+
+function rdu143OpenGameArt(){
+  const dialog=v11node('dialog',undefined,'v103dialog'),list=v11node('div'),search=v11node('input'),status=v11node('p');
+  search.type='search';search.placeholder='Game name or BoardGameGeek ID';
+  const run=async()=>{
+    try{
+      const {games,hasToken,bggArtworkEnabled,total}=await w9api('rdu143GameArt',{operation:'list',query:search.value});
+      if(!dialog.isConnected)return;
+      status.textContent=(hasToken&&bggArtworkEnabled?'BoardGameGeek artwork is enabled. ':'Manual authorized artwork only. ')+games.length+' of '+total+' games.';
+      list.replaceChildren();
+      for(const game of games){
+        const card=v11node('article',undefined,'record'),url=v11node('input'),authorized=v11node('input');
+        url.value=game.art||'';authorized.type='checkbox';
+        const apply=async operation=>{
+          try{
+            const result=await w9api('rdu143GameArt',{operation,gameID:game.id,url:url.value,authorized:authorized.checked});
+            url.value=result.url;status.textContent='Cover image saved for '+game.name+'.';
+          }catch(error){status.textContent=error.message;}
+        };
+        card.append(v11node('h3',game.name),rduSuggestionLabel('Authorized cover URL',url),
+          rduSuggestionLabel('I have permission to display this artwork',authorized),
+          v11btn('Save cover',()=>apply('save')));
+        if(hasToken&&bggArtworkEnabled&&game.bggID)card.append(v11btn('Retrieve from BoardGameGeek',()=>apply('fetch')));
+        list.append(card);
+      }
+    }catch(error){status.textContent=error.message;}
+  };
+  dialog.append(v11node('h2','Game Cover Artwork'),rduSuggestionLabel('Find a game',search),v11btn('Search',run),status,list,v11btn('Close',()=>dialog.close()));
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();run();
+}
+adminTiles.append(v11btn('Default Achievement Artwork',rdu143OpenArtworkManager),v11btn('Game Cover Artwork',rdu143OpenGameArt));
+
+async function rdu143PushPreferences(root){
+  root.replaceChildren(v11node('h3','Phone notifications'));
+  const display=v11node('p','Enable phone notifications on this device to receive updates when the site is closed. On iPhone, open the site from its Home Screen icon.');
+  const status=v11node('p');
+  status.setAttribute('role','status');
+  root.append(display,status);
+  try{
+    const options=await w9api('rdu143Push',{operation:'options'});
+    if(!root.isConnected)return;
+    if(!options.enabled||!options.publicKey){status.textContent='Phone notifications are awaiting server setup.';return;}
+    if(!('Notification' in window)||!('serviceWorker' in navigator)){status.textContent='Phone notifications are unavailable in this browser.';return;}
+    const messaging=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js');
+    if(!await messaging.isSupported()){status.textContent='Phone notifications are unavailable on this device.';return;}
+    const instance=messaging.getMessaging(app);
+    if(Notification.permission==='denied'){status.textContent='Notifications are blocked in this browser’s settings.';return;}
+    const labels={membership:'Membership updates',profile:'Profile requests',events:'Events',achievements:'Achievements',
+      messages:'Messages',announcements:'Announcements',admin:'Administrative requests'};
+    const boxes=new Map();
+    const storeKey='rdu-push-prefs:'+auth.currentUser.uid;
+    let prefs=[];
+    try{prefs=JSON.parse(localStorage.getItem(storeKey)||'[]');}catch{}
+    for(const category of options.categories){
+      const box=v11node('input'),label=v11node('label',labels[category]||category);
+      box.type='checkbox';box.checked=prefs.length?prefs.includes(category):category==='membership';
+      label.prepend(box);root.append(label);boxes.set(category,box);
+    }
+    root.append(v11btn('Enable / save phone notifications',async()=>{
+      try{
+        const permission=await Notification.requestPermission();
+        if(permission!=='granted'){status.textContent='Phone notifications are off.';return;}
+        const worker=await navigator.serviceWorker.ready;
+        const token=await messaging.getToken(instance,{vapidKey:options.publicKey,serviceWorkerRegistration:worker});
+        const categories=[...boxes].filter(([,box])=>box.checked).map(([category])=>category);
+        await w9api('rdu143Push',{operation:'register',token,categories});
+        localStorage.setItem(storeKey,JSON.stringify(categories));
+        status.textContent='Phone notification preferences saved.';
+      }catch(error){status.textContent=error.message;}
+    },true),v11btn('Disable on this device',async()=>{
+      try{
+        if(Notification.permission==='granted'){
+          const worker=await navigator.serviceWorker.ready;
+          const token=await messaging.getToken(instance,{vapidKey:options.publicKey,serviceWorkerRegistration:worker});
+          await w9api('rdu143Push',{operation:'remove',token});
+          await messaging.deleteToken(instance);
+        }
+        localStorage.removeItem(storeKey);
+        status.textContent='Phone notifications are off on this device.';
+      }catch(error){status.textContent=error.message;}
+    }));
+  }catch(error){status.textContent=error.message;}
+}
+const rdu143PushProfile=v11node('section');
+const rdu143PushPending=v11node('section');
+rdu143Customize.append(rdu143PushProfile);
+rdu143PendingDiscord.after(rdu143PushPending);
+const rdu143MembershipReviewID=new URLSearchParams(location.search).get('reviewMembership');
+let rdu143MembershipReviewOpened=false;
+async function rdu143ReviewMembership(){
+  if(w9role!=='Admin'||rdu143MembershipReviewOpened||!rdu143MembershipReviewID)return;
+  rdu143MembershipReviewOpened=true;
+  try{
+    const {members}=await w9api('adminListMembers');
+    const member=members.find(row=>row.memberID===rdu143MembershipReviewID&&row.status==='Pending');
+    if(!member)return;
+    const dialog=v11node('dialog',undefined,'v103dialog'),status=v11node('p');
+    const decide=async decision=>{
+      try{
+        await w9api('adminSetMemberStatus',{memberID:member.memberID,status:decision});
+        dialog.close();
+      }catch(error){status.textContent=error.message;}
+    };
+    dialog.append(v11node('h2','Review membership request'),v11node('p',member.displayName),
+      v11btn('Approve as Pleb',()=>decide('Approved'),true),v11btn('Decline',()=>decide('Rejected')),
+      v11btn('Open membership editor',async()=>{
+        dialog.close();w9show('admin');await loadMembers();
+        const record=members.find(row=>row.memberID===member.memberID);
+        if(record)v102editMember(record);
+      }),v11btn('Close',()=>dialog.close()),status);
+    dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+  }catch(error){$('pageNotice').textContent=error.message;}
+}
+
+async function rdu143PushManager(){
+  const dialog=v11node('dialog',undefined,'v103dialog'),root=v11node('div'),status=v11node('p');
+  dialog.append(v11node('h2','Push Notifications'),root,status,v11btn('Close',()=>dialog.close()));
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+  try{
+    const {members,events}=await w9api('rdu143Push',{operation:'recipients'});
+    if(!dialog.isConnected)return;
+    const title=v11node('input'),body=v11node('textarea'),scope=v11node('select'),target=v11node('select'),preview=v11node('article',undefined,'record');
+    title.maxLength=100;body.maxLength=240;
+    for(const [name,id] of [['All approved','all'],['Membership level','role'],['Individual member','member'],['Event attendees','event']])scope.add(new Option(name,id));
+    const targetLabel=rduSuggestionLabel('Recipient',target);
+    scope.onchange=()=>{
+      target.replaceChildren();
+      targetLabel.hidden=scope.value==='all';
+      const choices=scope.value==='role'?['Pleb','Member','Officer','Admin'].map(id=>({id,name:id})):scope.value==='event'?events:members;
+      for(const {id,name} of choices)target.add(new Option(name,id));
+    };
+    const draw=()=>preview.replaceChildren(v11node('strong',title.value||'Notification title'),v11node('p',body.value||'Message preview'));
+    title.oninput=body.oninput=draw;draw();
+    const send=async test=>{
+      try{
+        const {queued}=await w9api('rdu143Push',{operation:'send',id:v102id(),scope:test?'test':scope.value,target:target.value,title:title.value,body:body.value});
+        status.textContent=queued+' recipient'+(queued===1?'':'s')+' queued.';
+      }catch(error){status.textContent=error.message;}
+    };
+    const history=v11node('div');
+    root.append(rduSuggestionLabel('Title',title),rduSuggestionLabel('Message',body),rduSuggestionLabel('Recipients',scope),targetLabel,preview,
+      v11btn('Send test to me',()=>send(true)),v11btn('Send now',()=>send(false),true),
+      v11btn('Review notification history',async()=>{
+        try{const {items}=await w9api('rdu143Push',{operation:'history'});history.replaceChildren(...items.map(item=>v11node('p',item.title+' · '+item.category+' · '+item.status)));}
+        catch(error){status.textContent=error.message;}
+      }),history);
+    scope.onchange();
+  }catch(error){status.textContent=error.message;}
+}
+adminTiles.append(v11btn('Push Notifications',rdu143PushManager));
+
+const rdu143EventDraft=v11node('details');
+const rdu143DraftMode=rduSuggestionSelect(['default','none','custom','reuse'],'default');
+const rdu143DraftFile=v11node('input'),rdu143DraftSource=v11node('select'),rdu143DraftTheme=v11node('select');
+const rdu143DraftPayment=v11node('input'),rdu143DraftAmount=v11node('input'),rdu143DraftPaymentNote=v11node('input');
+const rdu143DraftItems=v11node('div');
+rdu143DraftFile.type='file';rdu143DraftFile.accept='image/*';
+rdu143DraftPayment.type='checkbox';rdu143DraftAmount.inputMode='decimal';
+let rdu143DraftPresets=[];
+function rdu143DraftItem(){
+  const row=v11node('article',undefined,'record'),name=v11node('input'),type=rduSuggestionSelect(['specific','open'],'open');
+  const count=v11node('input'),max=v11node('input'),description=v11node('input');
+  for(const input of [count,max]){input.type='number';input.min='1';input.max='100';}
+  const id=v102id();
+  row.append(rduSuggestionLabel('Item or category',name),rduSuggestionLabel('Sign-up type',type),
+    rduSuggestionLabel('How many needed',count),rduSuggestionLabel('Maximum sign-ups',max),
+    rduSuggestionLabel('Description',description),v11btn('Remove item',()=>row.remove()));
+  row.readDraft=()=>({id,name:name.value,type:type.value,needed:count.value?Number(count.value):null,
+    maximum:max.value?Number(max.value):null,description:description.value});
+  rdu143DraftItems.append(row);
+}
+rdu143EventDraft.append(v11node('summary','Photo, Requested Items, theme and payment'),
+  rduSuggestionLabel('Event photo',rdu143DraftMode),rduSuggestionLabel('Upload photo',rdu143DraftFile),
+  rduSuggestionLabel('Reuse event photo',rdu143DraftSource),rduSuggestionLabel('Theme',rdu143DraftTheme),
+  rduSuggestionLabel('Enable event payment',rdu143DraftPayment),rduSuggestionLabel('Amount',rdu143DraftAmount),
+  rduSuggestionLabel('Payment note',rdu143DraftPaymentNote),v11btn('Add requested item',rdu143DraftItem),rdu143DraftItems);
+$('eventForm').querySelector('button[type=submit],button:not([type])').before(rdu143EventDraft);
+rdu143DraftMode.onchange=()=>{
+  rdu143DraftFile.closest('label').hidden=rdu143DraftMode.value!=='custom';
+  rdu143DraftSource.closest('label').hidden=rdu143DraftMode.value!=='reuse';
+};
+rdu143DraftMode.onchange();
+async function rdu143RefreshDraftControls(){
+  const previous=w9eventsCache.find(event=>event.id===$('eventEdit').value);
+  rdu143EventDraft.hidden=!!previous&&previous.status!=='Draft';
+  rdu143EventDraft.open=false;
+  rdu143DraftMode.value='default';rdu143DraftFile.value='';rdu143DraftPayment.checked=false;
+  rdu143DraftAmount.value='';rdu143DraftPaymentNote.value='';rdu143DraftItems.replaceChildren();
+  rdu143DraftMode.onchange();
+  rdu143DraftSource.replaceChildren(new Option('Choose event',''));
+  for(const event of w9eventsCache)if(event.status!=='Draft'&&event.visibility!=='Invite only')rdu143DraftSource.add(new Option(event.title,event.id));
+  rdu143DraftTheme.replaceChildren(new Option('Standard',''));
+  for(const name of Object.keys(RDU_EVENT_PALETTES).filter(name=>name!=='Standard'))rdu143DraftTheme.add(new Option(name,name));
+  try{
+    const {presets}=await w9api('rdu143ThemePresets',{operation:'list'});
+    rdu143DraftPresets=presets;
+    for(const {name} of presets)rdu143DraftTheme.add(new Option(name,'preset:'+name));
+  }catch{}
+}
+const rdu143BeforeEventEdit=$('eventEdit').onchange;
+$('eventEdit').onchange=()=>{rdu143BeforeEventEdit?.();rdu143RefreshDraftControls();};
+const rdu143BeforeLoadEvents=v102loadEvents;
+v102loadEvents=async function(){
+  const result=await rdu143BeforeLoadEvents();
+  rdu143RefreshDraftControls();
+  return result;
+};
+async function rdu143ReadEventDraft(){
+  if(rdu143EventDraft.hidden)return null;
+  const photoMode=rdu143DraftMode.value;
+  let photoData='';
+  if(photoMode==='custom'){
+    if(!rdu143DraftFile.files[0])throw Error('Choose an event photo.');
+    photoData=await v11compress(rdu143DraftFile.files[0],false);
+  }
+  const selected=rdu143DraftTheme.value;
+  const palette=RDU_EVENT_PALETTES[selected]||RDU_EVENT_PALETTES.Standard;
+  const style=rdu143DraftPresets.find(entry=>'preset:'+entry.name===selected)?.style||{border:palette[0],background:palette[1],accent:palette[2]};
+  const items=[...rdu143DraftItems.children].map(row=>row.readDraft());
+  return {photoMode,photoData,sourceEventID:rdu143DraftSource.value,items,
+    style:{...style,payment:rdu143DraftPayment.checked,amount:rdu143DraftAmount.value,note:rdu143DraftPaymentNote.value}};
+}
+
 onAuthStateChanged(auth,user => {
   syncVersion++;
+  rdu143PendingDiscord.replaceChildren();
+  rdu143PushPending.replaceChildren();
+  rdu143MembershipReviewOpened=false;
+  rdu143RegistrationLink.hidden=!!user;
   w9reset();
   $("nameForm").reset();
   clearProfile();
