@@ -442,7 +442,52 @@ async function v103photos(){const epoch=w9epoch;try{const r=await w9api('gallery
 // Optional event links, saved with the existing event editor.
 const v103labels=['Info','Potluck Signup','Purchase Tickets','Event Website'],v103linkBox=w9el('div');v103linkBox.innerHTML='<h3>Optional event links</h3>';for(const [i,label] of v103labels.entries()){const l=w9el('label',label),input=w9el('input');input.type='url';input.id='v103link'+i;input.placeholder='https://';l.append(input);v103linkBox.append(l);}$('eventForm').querySelector('button').before(v103linkBox);const v103editOld=$('eventEdit').onchange;$('eventEdit').onchange=()=>{v103editOld();const e=w9eventsCache.find(e=>e.id===$('eventEdit').value);v103labels.forEach((l,i)=>$('v103link'+i).value=e?.links?.find(x=>x.label===l)?.url||'');};
 
-$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);await w9api('adminSaveEvent',{id:v102eventID,template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
+$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);await w9api('adminSaveEvent',{id:v102eventID,template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
+const v14visibility=$('eventVisibility');
+v14visibility.add(new Option('Invite only','Invite only'));
+const v14guestField=w9el('fieldset',undefined,'record');
+const v14guestStatus=w9el('p');
+v14guestStatus.setAttribute('role','status');
+const v14guestList=w9el('div');
+v14guestField.append(w9el('legend','Invited members'),v14guestStatus,v14guestList);
+v14guestField.hidden=true;
+v14visibility.closest('label').after(v14guestField);
+let v14eventGuests=new Set(),v14guestSequence=0,v14inviteReady=false;
+async function v14showEventGuests(){
+  const seq=++v14guestSequence;
+  v14inviteReady=false;
+  const privateEvent=v14visibility.value==='Invite only';
+  v14guestField.hidden=!privateEvent;
+  if(!privateEvent)return;
+  v14guestList.replaceChildren();
+  v14guestStatus.textContent='Loading approved members?';
+  try{
+    const result=await w9api('adminMembersV102');
+    if(seq!==v14guestSequence)return;
+    if(result.inviteOnly!==true)throw Error('Invite only is unavailable until the events backend is updated.');
+    v14inviteReady=true;
+    for(const member of result.members.filter(m=>m.status==='Approved')){
+      const label=w9el('label'),input=w9el('input');
+      input.type='checkbox';
+      input.checked=v14eventGuests.has(member.memberID);
+      input.onchange=()=>{if(input.checked)v14eventGuests.add(member.memberID);else v14eventGuests.delete(member.memberID);};
+      label.append(input,document.createTextNode(' '+member.displayName));
+      v14guestList.append(label);
+    }
+    v14guestStatus.textContent='Only these members and the President can see this event.';
+  }catch(error){
+    if(seq===v14guestSequence)v14guestStatus.textContent=error.message;
+  }
+}
+v14visibility.addEventListener('change',v14showEventGuests);
+for(const field of ['eventKind','eventVenue'])$(field).addEventListener('change',v14showEventGuests);
+const v14originalEventEdit=$('eventEdit').onchange;
+$('eventEdit').onchange=()=>{
+  v14originalEventEdit();
+  const event=w9eventsCache.find(row=>row.id===$('eventEdit').value);
+  v14eventGuests=new Set(event?.invitees||[]);
+  v14showEventGuests();
+};
 const v103renderEvents=w9renderEvents;w9renderEvents=function(root,events,member){v103renderEvents(root,events,member);events.forEach((e,i)=>{const c=root.children[i];if(!c)return;for(const l of e.links||[]){if(!/^https?:\/\//i.test(l.url))continue;const a=w9el('a',l.label,'v102discordButton');a.href=l.url;a.target='_blank';a.rel='noopener noreferrer';c.append(a);}if(member&&['Officer','Admin'].includes(w9role))c.append(w9button('Attendance',()=>v103attendance(e.id)));});};
 // Personal game flags use independent server-side updates; never change ownership.
 const v103personal={};for(const [page,flag,listID,label] of [['favorites','favorite','favoritesList','My Favorites'],['teach','canTeach','teachList','Games I Can Teach'],['played','played','playedList',"Games I've Played"]]){const root=$(listID),parent=$('page-'+page);for(const child of [...parent.children])if(child!==root&&child.tagName!=='H2')child.hidden=true;const search=w9el('input'),letters=w9el('div',undefined,'v102letters'),results=w9el('div',undefined,'v102games'),heading=w9el('h3',label),selectedBox=w9el('div',undefined,'record');search.placeholder='Search the group game library';root.before(search,letters,results,heading,selectedBox);root.hidden=true;let letter='All',catalog=[],chosen=new Set(),logged=new Set();function render(){results.replaceChildren();selectedBox.replaceChildren();const term=search.value.toLowerCase();const add=(g,box)=>{const on=chosen.has(g.gameID),b=w9button((flag==='favorite'?(on?'♥ ':'♡ '):on?'✓ ':'＋ ')+g.name,()=>w9run(async()=>{if(flag==='played'&&logged.has(g.gameID)){ $('pageNotice').textContent='This game has a logged play.';return;}const next=!chosen.has(g.gameID);if(next)chosen.add(g.gameID);else chosen.delete(g.gameID);render();try{await w9api('flagV103',{gameID:g.gameID,flag,value:next});}catch(e){if(next)chosen.delete(g.gameID);else chosen.add(g.gameID);render();throw e;}v103awardCheck();}));b.setAttribute('aria-pressed',String(on));box.append(b);};for(const g of catalog.filter(g=>!g.isExpansion&&g.name.toLowerCase().includes(term)&&(letter==='All'||(letter==='#'?/^[^a-z]/i.test(g.name):g.name.toUpperCase().startsWith(letter)))))add(g,results);for(const g of catalog.filter(g=>chosen.has(g.gameID)))add(g,selectedBox);if(!selectedBox.children.length)selectedBox.textContent='No games selected yet.';for(const b of letters.children)b.setAttribute('aria-pressed',String(b.textContent===letter));}for(const l of ['All','#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'])letters.append(w9button(l,()=>{letter=l;render();}));search.oninput=()=>{letter='All';render();};v103personal[page]=async()=>{const [lib,own,activity]=await Promise.all([w9api('listGroupLibrary'),flag==='played'?Promise.resolve({games:[]}):w9api('listGames'),flag==='played'?w9api('activity'):Promise.resolve({stats:{played:[],history:[]}})]);const all=new Map(lib.games.map(g=>[g.gameID,g]));const selected=flag==='played'?activity.stats.played:own.games.filter(g=>g[flag]);for(const g of selected)if(!all.has(g.gameID))all.set(g.gameID,g);catalog=[...all.values()].sort((a,b)=>a.name.localeCompare(b.name));chosen=new Set(selected.map(g=>g.gameID));logged=new Set(activity.stats.history.map(g=>g.gameID));search.value='';letter='All';render();};}
