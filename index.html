@@ -1111,6 +1111,24 @@ v112scoreUI=function(){
 rduMode.onchange=v112scoreUI;
 v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session)return;w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score:mode==='Competitive'?score:'',outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:'',opinion:b.dataset.opinion};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome))throw Error('Choose Win or Lose for each player without a score.');const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);const r=await w9api('saveV101',{sessionID:sid,mode,order,players,expansions,...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,mode,order,locked:true,expansions};v112confirm(v112current);$('pageNotice').textContent='✓ Game results saved. Rankings update as other players join.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
+function rduStandingsLabel(kind,start){
+  const year=start.slice(0,4);
+  if(kind==='year')return year;
+  const names={'03':'Spring','06':'Summer','09':'Fall','12':'Winter'};
+  return (names[start.slice(5,7)]||'Season')+' '+year;
+}
+function rduCompletedStandings(kind,currentStart){
+  const first=kind==='season'?'2026-09-01':'2026-01-01';
+  const cursor=new Date(first+'T00:00:00Z');
+  const options=[];
+  while(cursor.toISOString().slice(0,10)<currentStart){
+    const start=cursor.toISOString().slice(0,10);
+    if(kind==='year')cursor.setUTCFullYear(cursor.getUTCFullYear()+1);
+    else cursor.setUTCMonth(cursor.getUTCMonth()+3);
+    options.push({date:start,label:rduStandingsLabel(kind,start)});
+  }
+  return options.reverse();
+}
 v101leaders=async function(){
   const root=$('leaderList');
   root.replaceChildren(v11node('h3','Overall Top Players'));
@@ -1121,8 +1139,8 @@ v101leaders=async function(){
   ],'rank');
   sort.setAttribute('aria-label','Sort standings');
   const periodText=v11node('p'), rows=v11node('div'), secondary=v11node('div');
-  const archive=v11node('input');archive.type='date';archive.setAttribute('aria-label','Show standings for a previous period');
-  const archiveLabel=v11node('label','View a season or year containing this date');archiveLabel.append(archive);
+  const archive=v11node('select'), archiveHeading=v11node('span');
+  const archiveLabel=v11node('label');archiveLabel.append(archiveHeading,archive);
   root.append(tabs,sort,archiveLabel,periodText,rows,secondary);
   let request=0, activeRows=[], activePeriod='season', activeTab;
   let distinctionArt={};
@@ -1159,20 +1177,29 @@ v101leaders=async function(){
         ' · Average finish: '+(player.averageFinish==null?'N/A':player.averageFinish.toFixed(2)),'v112stats'));
     }
   }
-  async function load(period, selected){
+  async function load(period, selected, archiveDate=''){
     const ticket=++request;activePeriod=period;activeTab=selected;archiveLabel.hidden=period==='all-time';
     for(const btn of tabs.children)btn.setAttribute('aria-pressed',String(btn===selected));
     try{
-      const r=await w9api('leaderV101',archive.value&&period!=='all-time'?{period,date:archive.value}:{period});
+      const r=await w9api('leaderV101',archiveDate?{period,date:archiveDate}:{period});
       if(ticket!==request || !rows.isConnected)return;
       activeRows=r.rows;
-      periodText.textContent=period==='all-time'?'Since November 28, 2026':r.period.start;
+      periodText.textContent=period==='all-time'?'Since November 28, 2026':rduStandingsLabel(period,r.period.start);
+      if(period!=='all-time'&&!archiveDate){
+        const type=period==='season'?'season':'year';
+        const completed=rduCompletedStandings(period,r.period.start);
+        archiveHeading.textContent='Select '+type;
+        archive.setAttribute('aria-label','Select '+type);
+        archive.replaceChildren(new Option('Current '+type+' · '+periodText.textContent,''));
+        for(const choice of completed)archive.add(new Option(choice.label,choice.date));
+        archive.disabled=completed.length===0;
+      }
       draw();
     }catch(error){
       if(ticket===request && rows.isConnected)rows.replaceChildren(v11node('p',error.message));
     }
   }
-  sort.onchange=draw;archive.onchange=()=>load(activePeriod,activeTab);
+  sort.onchange=draw;archive.onchange=()=>load(activePeriod,activeTab,archive.value);
   for(const [value,label] of [['season','Season Standings'],['year','Yearly Standings'],['all-time','All-Time Standings']]){
     const button=v11btn(label,()=>load(value,button));
     tabs.append(button);
