@@ -957,7 +957,7 @@ if(document.activeElement?.matches('input,select,textarea')||document.querySelec
 // Version 12.0 — RDU Gaming extensions.
 const V111_WELCOME='Welcome to Who’s at the Table?\n\nWe are a private board gaming group in the Raleigh-Durham area. You should have received an invitation to join our group. If you have not been invited and are looking for people to play board games with, we meet every Tuesday at 6 PM at Game Theory. Feel free to join us there and ask about access to this website.';
 let v111stateLoaded=false,v111mute=false,v111pendingAwards=[],v111memberState=null,v111stack=[],v111backing=false,v111drafts=new Map(),v111importing=false,v111tutorialDialog=null;
-const v111footer=v11node('div',undefined,'v111footer'),footer=document.querySelector('footer');footer.replaceChildren(v11node('p','RDU Gaming | Version 14.2 LIVE'),v11install,v111footer);v111footer.hidden=true;v11install.hidden=true;
+const v111footer=v11node('div',undefined,'v111footer'),footer=document.querySelector('footer');footer.replaceChildren(v11node('p','RDU Gaming | Version 14.3 LIVE'),v11install,v111footer);v111footer.hidden=true;v11install.hidden=true;
 v111footer.append(v11btn('Website Tutorial',()=>v111tutorial(false)),v11btn('Frequently Asked Questions',()=>w9show('faq')),v11btn('🛟 Still have a question?',()=>w9show('support')));
 // Five equal buttons and a separate utility row keep President/menu and notifications accessible.
 v103header.querySelector('strong').replaceChildren(document.createTextNode("Who's at the Table?"),v11brand);
@@ -1268,6 +1268,7 @@ function rduCompletedStandings(kind,currentStart){
 }
 v101leaders=async function(){
   const root=$('leaderList');
+  root.classList.add('rduRetroScoreboard');
   root.replaceChildren(v11node('h3','Overall Top Players'));
   const tabs=v11node('div',undefined,'resultButtons');
   const sort=v13selectOptions([
@@ -1275,7 +1276,7 @@ v101leaders=async function(){
     {id:'losses',name:'Losses'},{id:'winRate',name:'Win rate'},{id:'averageFinish',name:'Average finish'}
   ],'rank');
   sort.setAttribute('aria-label','Sort standings');
-  const periodText=v11node('p'), rows=v11node('div'), secondary=v11node('div');
+  const periodText=v11node('p',undefined,'rduScorePeriod'), rows=v11node('div',undefined,'rduScoreRows'), secondary=v11node('div');
   const archive=v11node('select'), archiveHeading=v11node('span');
   const archiveLabel=v11node('label');archiveLabel.append(archiveHeading,archive);
   root.append(tabs,sort,archiveLabel,periodText,rows,secondary);
@@ -1292,8 +1293,16 @@ v101leaders=async function(){
     rows.replaceChildren();
     if(!data.length)rows.append(v11node('p','No qualifying results yet.'));
     for(const player of data){
-      const card=w9card(rows,player.rank+'. '+player.name,
-        player.plays+' plays · '+player.wins+' wins · '+player.losses+' losses');
+      const card=w9card(rows,player.rank+'. '+player.name,'');
+      const numbers=v11node('div',undefined,'rduScoreNumbers');
+      for(const [symbol,label,value] of [['▦','Plays',player.plays],['◆','Wins',player.wins],['■','Losses',player.losses]]){
+        const stat=v11node('span');
+        const icon=v11node('b',symbol);
+        icon.setAttribute('aria-hidden','true');
+        stat.append(icon,document.createTextNode(label+' '+value));
+        numbers.append(stat);
+      }
+      card.append(numbers);
       card.classList.add('rdu143ScoreRow');
       if(colors[player.rank])card.classList.add(colors[player.rank]);
       const title=card.querySelector('strong,h3,h4')||card.firstElementChild;
@@ -1846,19 +1855,29 @@ function rduScheduleControls(){
   sync();
 }
 rduScheduleControls();
-const rduPresidentShortcut=v11btn('⚙',()=>w9show('admin'));
-rduPresidentShortcut.setAttribute('aria-label','President Dashboard');
-rduPresidentShortcut.title='President Dashboard';
-rduPresidentShortcut.hidden=true;
-v103nav.append(rduPresidentShortcut);
+const rduDiscordAction=v103discord.onclick;
+const rduPresidentIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+rduPresidentIcon.setAttribute('viewBox','0 0 24 24');
+rduPresidentIcon.setAttribute('aria-hidden','true');
+rduPresidentIcon.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="m3 7 5 4 4-7 4 7 5-4-2 11H5zM6 21h12"/>';
+function rduSyncPresidentShortcut(){
+  const president=w9role==='Admin';
+  v103discord.replaceChildren(president?rduPresidentIcon:v13discordIcon);
+  v103discord.setAttribute('aria-label',president?'President Dashboard':'Discord');
+  v103discord.title=president?'President Dashboard':'Open Discord';
+}
+v103discord.onclick=()=>{
+  if(w9role==='Admin')w9show('admin');
+  else rduDiscordAction();
+};
 const rduBeforePresident=w9show;
 w9show=function(page){
   const result=rduBeforePresident(page);
-  rduPresidentShortcut.hidden=w9role!=='Admin';
+  rduSyncPresidentShortcut();
   return result;
 };
 const rduBeforeReset=w9reset;
-w9reset=function(){rduBeforeReset();rduPresidentShortcut.hidden=true;};
+w9reset=function(){rduBeforeReset();rduSyncPresidentShortcut();};
 
 v11eventPhotoControls=async function(root,selected=''){
   const heading=v11node('h3','Event photo');
@@ -2685,8 +2704,42 @@ const rdu143Style=v11node('style',`
 .token.rdu143TierGold{background:#695011!important;color:#fff1a6!important}
 .rdu143HistoryArt{width:56px;height:56px;object-fit:contain;float:right}
 .rdu143StreakBadge{display:inline-block;margin:.25rem}
-.rdu143ScoreRow{border:2px solid #64558a!important;border-radius:0!important;box-shadow:inset 0 0 0 2px #181424;outline-offset:2px}
-#page-leaderboards h2{font-family:monospace;letter-spacing:.12em;text-transform:uppercase}
+#page-leaderboards h2,.rduRetroScoreboard h3,.rduRetroScoreboard>.resultButtons,.rduScorePeriod{
+  font-family:ui-monospace,'Courier New',monospace;font-weight:900;letter-spacing:.07em
+}
+#page-leaderboards h2,.rduRetroScoreboard h3{text-transform:uppercase;text-shadow:2px 2px #4f287b}
+.rduRetroScoreboard{
+  --score-edge:#a376e3;--score-ink:#f7efff;padding:clamp(.7rem,3vw,1.5rem);color:var(--score-ink);
+  background:#191426;box-shadow:0 0 0 3px #191426,0 0 0 5px #624588,inset 0 0 0 2px #442e67;
+  margin:8px 5px 18px;position:relative
+}
+.rduRetroScoreboard>h3{border-bottom:4px dotted #8062ac;padding-bottom:.65rem;margin:.15rem 0 .8rem}
+.rduRetroScoreboard>.resultButtons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:.7rem}
+.rduRetroScoreboard>.resultButtons button,.rduRetroScoreboard select{
+  border:2px solid #8864b6;border-radius:0;background:#2b2044;color:#f8efff;box-shadow:2px 2px #110a19
+}
+.rduRetroScoreboard>.resultButtons button[aria-pressed=true]{background:#d7b7ff;color:#28163e;border-color:#f3e6ff}
+.rduRetroScoreboard :focus-visible{outline:2px solid #f3e6ff;outline-offset:3px}
+.rduScorePeriod{color:#e1c9ff;border-bottom:2px dashed #624588;padding-bottom:.5rem}
+.rduScoreRows{display:grid;gap:10px}
+.rduRetroScoreboard .rdu143ScoreRow{
+  --row-bg:#261d38;--row-edge:#74549c;--row-shine:#38284d;
+  border:2px solid var(--row-edge)!important;border-radius:0!important;
+  background:repeating-linear-gradient(0deg,transparent 0 5px,#ffffff08 5px 6px),var(--row-bg)!important;
+  box-shadow:inset 0 0 0 3px var(--row-shine),3px 3px #0c0814;color:var(--score-ink)
+}
+.rduRetroScoreboard .rdu143ScoreRow.rduGold{--row-bg:#47331d;--row-edge:#f2c258;--row-shine:#75532b}
+.rduRetroScoreboard .rdu143ScoreRow.rduSilver{--row-bg:#34405a;--row-edge:#c6d7ee;--row-shine:#4f6181}
+.rduRetroScoreboard .rdu143ScoreRow.rduBronze{--row-bg:#4b2e27;--row-edge:#f1ab84;--row-shine:#6d463a}
+.rduScoreNumbers{display:flex;flex-wrap:wrap;gap:.35rem .8rem;margin-block:.4rem}
+.rduScoreNumbers b{color:#e1c6ff;margin-right:.3em}
+.rduRetroScoreboard .rduRankUp,.rduRetroScoreboard .rduRankDown,.rduRetroScoreboard .rduRankNeutral{
+  display:inline-block;padding:.1rem .35rem;margin:.25rem .4rem .25rem 0;border:1px solid currentColor;
+  font-family:ui-monospace,monospace
+}
+.rduRetroScoreboard .rduRankUp{color:#9ff3ba}
+.rduRetroScoreboard .rduRankDown{color:#ffb4bb}
+.rduRetroScoreboard .rduRankNeutral{color:#edddff}
 .rdu143CreateAccount{flex:0 0 100%;text-align:center;font-size:.9rem}
 `);
 document.head.append(rdu143Style);
@@ -2900,6 +2953,7 @@ async function rdu143PushManager(){
 adminTiles.append(v11btn('Push Notifications',rdu143PushManager));
 
 const rdu143EventDraft=v11node('details');
+rdu143EventDraft.open=true;
 const rdu143DraftMode=rduSuggestionSelect(['default','none','custom','reuse'],'default');
 const rdu143DraftFile=v11node('input'),rdu143DraftSource=v11node('select'),rdu143DraftTheme=v11node('select');
 const rdu143DraftPayment=v11node('input'),rdu143DraftAmount=v11node('input'),rdu143DraftPaymentNote=v11node('input');
@@ -2933,7 +2987,7 @@ rdu143DraftMode.onchange();
 async function rdu143RefreshDraftControls(){
   const previous=w9eventsCache.find(event=>event.id===$('eventEdit').value);
   rdu143EventDraft.hidden=!!previous&&previous.status!=='Draft';
-  rdu143EventDraft.open=false;
+  rdu143EventDraft.open=!rdu143EventDraft.hidden;
   rdu143DraftMode.value='default';rdu143DraftFile.value='';rdu143DraftPayment.checked=false;
   rdu143DraftAmount.value='';rdu143DraftPaymentNote.value='';rdu143DraftItems.replaceChildren();
   rdu143DraftMode.onchange();
@@ -2947,8 +3001,12 @@ async function rdu143RefreshDraftControls(){
     for(const {name} of presets)rdu143DraftTheme.add(new Option(name,'preset:'+name));
   }catch{}
 }
-const rdu143BeforeEventEdit=$('eventEdit').onchange;
-$('eventEdit').onchange=()=>{rdu143BeforeEventEdit?.();rdu143RefreshDraftControls();};
+const rdu143BeforeEventEdit=v102editEvent;
+v102editEvent=function(...args){
+  const result=rdu143BeforeEventEdit(...args);
+  rdu143RefreshDraftControls();
+  return result;
+};
 const rdu143BeforeLoadEvents=v102loadEvents;
 v102loadEvents=async function(){
   const result=await rdu143BeforeLoadEvents();
