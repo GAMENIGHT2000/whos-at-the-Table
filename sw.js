@@ -1,5 +1,5 @@
 // Network-first static shell only. Never cache account data, API responses, or private images.
-const CACHE='watt-shell-rdu-v14-0-live-log-selection';
+const CACHE='watt-shell-rdu-v14-0-live-invite-only';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'])).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('watt-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin)return;if(r.mode==='navigate'){e.respondWith(fetch(r).catch(()=>caches.match('./index.html')));return;}if(['manifest.webmanifest','icon-192.png','icon-512.png','game-resources.json'].some(n=>u.pathname.endsWith('/'+n)))e.respondWith(fetch(r).then(async res=>{if(res.ok){const c=await caches.open(CACHE);await c.put(r,res.clone());}return res;}).catch(()=>caches.match(r)));});
