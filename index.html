@@ -451,7 +451,7 @@ async function v103photos(){const epoch=w9epoch;try{const r=await w9api('gallery
 // Optional event links, saved with the existing event editor.
 const v103labels=['Info','Potluck Signup','Purchase Tickets','Event Website'],v103linkBox=w9el('div');v103linkBox.innerHTML='<h3>Optional event links</h3>';for(const [i,label] of v103labels.entries()){const l=w9el('label',label),input=w9el('input');input.type='url';input.id='v103link'+i;input.placeholder='https://';l.append(input);v103linkBox.append(l);}$('eventForm').querySelector('button').before(v103linkBox);const v103editOld=$('eventEdit').onchange;$('eventEdit').onchange=()=>{v103editOld();const e=w9eventsCache.find(e=>e.id===$('eventEdit').value);v103labels.forEach((l,i)=>$('v103link'+i).value=e?.links?.find(x=>x.label===l)?.url||'');};
 
-$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);const draft=await rdu143ReadEventDraft();await w9api('adminSaveEvent',{id:v102eventID,draft,eventAchievement:rduEventBadgeValue(),template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
+$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);const draft=await rdu143ReadEventDraft();await w9api('adminSaveEvent',{id:v102eventID,draft,eventAchievement:await rduEventBadgeForSave(),template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
 const v14visibility=$('eventVisibility');
 v14visibility.add(new Option('Invite only','Invite only'));
 const v14guestField=w9el('fieldset',undefined,'record');
@@ -2476,7 +2476,7 @@ async function rdu143RenderRequests(){
 }
 
 const rdu143RequestManager=v11node('details');
-$('admin').prepend(rdu143RequestManager);
+rdu143RequestManager.style.gridColumn='1 / -1';adminTiles.prepend(rdu143RequestManager);
 rdu143RequestManager.ontoggle=()=>{if(rdu143RequestManager.open)rdu143RenderRequestManager();};
 let rdu143Managing=false;
 async function rdu143RenderRequestManager(){
@@ -2524,7 +2524,7 @@ rdu143RequestManager.append(v11node('summary','Profile Change Requests'));
 
 const rdu143RewardManager=v11node('details');
 rdu143RewardManager.append(v11node('summary','Achievement meeple rewards'));
-$('admin').prepend(rdu143RewardManager);
+rdu143RewardManager.style.gridColumn='1 / -1';adminTiles.prepend(rdu143RewardManager);
 rdu143RewardManager.ontoggle=async()=>{
   if(!rdu143RewardManager.open||w9role!=='Admin')return;
   const epoch=w9epoch;
@@ -3044,11 +3044,17 @@ rdu143EventDraft.append(v11node('summary','Photo, Requested Items, theme and pay
   rduSuggestionLabel('Payment note',rdu143DraftPaymentNote),v11btn('Add requested item',rdu143DraftItem),rdu143DraftItems);
 const rduEventBadgeEnabled=v11node('input'),rduEventBadgeName=v11node('input');
 const rduEventBadgeDescription=v11node('textarea'),rduEventBadgeArtwork=v11node('input');
+const rduEventBadgeFile=v11node('input'),rduEventBadgeRemove=v11btn('Remove artwork',()=>{
+  rduEventBadgeFile.value='';rduEventBadgeArtwork.value='';rduStoredEventBadgeArt='';rduBadgeUpload=null;
+});
+rduEventBadgeFile.type='file';rduEventBadgeFile.accept='image/*';
+let rduStoredEventBadgeArt='',rduBadgeUpload=null;
 rduEventBadgeEnabled.type='checkbox';rduEventBadgeArtwork.type='url';
 rduEventBadgeName.maxLength=100;rduEventBadgeDescription.maxLength=500;rduEventBadgeArtwork.maxLength=500;
 const rduEventBadgeFields=v11node('div'),rduEventBadgeBox=v11node('fieldset');
 rduEventBadgeFields.append(rduSuggestionLabel('Badge name',rduEventBadgeName),
-  rduSuggestionLabel('Badge description',rduEventBadgeDescription),rduSuggestionLabel('Badge artwork URL (optional)',rduEventBadgeArtwork));
+  rduSuggestionLabel('Badge description',rduEventBadgeDescription),rduSuggestionLabel('Upload badge artwork',rduEventBadgeFile),
+  rduSuggestionLabel('Badge artwork URL (optional)',rduEventBadgeArtwork),rduEventBadgeRemove);
 rduEventBadgeBox.append(v11node('legend','Event achievement'),
   rduSuggestionLabel('Award a badge for confirmed attendance',rduEventBadgeEnabled),rduEventBadgeFields);
 rduEventBadgeEnabled.onchange=()=>{
@@ -3060,11 +3066,24 @@ function rduSetEventBadge(badge){
   rduEventBadgeEnabled.checked=!!badge;
   rduEventBadgeName.value=badge?.name||'';
   rduEventBadgeDescription.value=badge?.description||'';
-  rduEventBadgeArtwork.value=badge?.artwork||'';
+  rduStoredEventBadgeArt=badge?.artwork?.startsWith('asset:')?badge.artwork:'';
+  rduEventBadgeArtwork.value=rduStoredEventBadgeArt?'':badge?.artwork||'';
+  rduEventBadgeFile.value='';rduBadgeUpload=null;
   rduEventBadgeEnabled.onchange();
 }
 function rduEventBadgeValue(){
-  return rduEventBadgeEnabled.checked?{name:rduEventBadgeName.value,description:rduEventBadgeDescription.value,artwork:rduEventBadgeArtwork.value}:null;
+  return rduEventBadgeEnabled.checked?{name:rduEventBadgeName.value,description:rduEventBadgeDescription.value,artwork:rduEventBadgeArtwork.value.trim()||rduStoredEventBadgeArt}:null;
+}
+async function rduEventBadgeForSave(){
+  const badge=rduEventBadgeValue(),file=rduEventBadgeFile.files[0];
+  if(!badge||!file)return badge;
+  if(rduBadgeUpload?.file!==file){
+    const promise=v11compress(file,false).then(data=>w9api('saveAwardArtworkV111',{data})).then(result=>result.icon);
+    rduBadgeUpload={file,promise};
+    promise.catch(()=>{if(rduBadgeUpload?.promise===promise)rduBadgeUpload=null;});
+  }
+  badge.artwork=await rduBadgeUpload.promise;
+  return badge;
 }
 rduSetEventBadge(null);
 $('eventForm').querySelector('button[type=submit],button:not([type])').before(
@@ -3102,7 +3121,20 @@ async function rduPreviewEvent(){
   }
   if(style.payment)card.append(v11node('p','Event payment'+(style.amount?' · $'+style.amount:'')+(style.note?' · '+style.note:'')));
   const badge=rduEventBadgeValue();
-  if(badge?.name)card.append(v11node('h4',badge.name),v11node('p',badge.description));
+  if(badge?.name){
+    card.append(v11node('h4',badge.name),v11node('p',badge.description));
+    const image=v11node('img',undefined,'v11eventPhoto');
+    image.alt='Badge artwork';image.style.maxWidth='120px';
+    const file=rduEventBadgeFile.files[0];
+    if(file){
+      const localURL=URL.createObjectURL(file);
+      dialog.addEventListener('close',()=>URL.revokeObjectURL(localURL),{once:true});
+      image.src=localURL;card.append(image);
+    }else if(badge.artwork.startsWith('asset:')){
+      card.append(image);
+      w9api('awardArtworkV111',{assetID:badge.artwork.slice(6)}).then(result=>{image.src=result.data;}).catch(()=>image.remove());
+    }else if(/^https:\/\//i.test(badge.artwork)){image.src=badge.artwork;card.append(image);}
+  }
 }
 rdu143DraftMode.onchange=()=>{
   rdu143DraftFile.closest('label').hidden=rdu143DraftMode.value!=='custom';
