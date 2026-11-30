@@ -2361,12 +2361,11 @@ async function rduOpenChampions(memberId){
   }
   catch(error){stats.textContent=error.message;}
 }
-$('page-profile').append(v11btn('Game Champions',rduOpenChampions));
 v111steps.push(['Your feedback and game badges','Use More to suggest a feature. Open Game Champions from Achievements or your profile to see badges from recorded wins.','achievements']);
 const rduPriorAwardControls=v111awardControls;
 v111awardControls=function(){
   rduPriorAwardControls();
-  $('awardList').prepend(v11btn('Game Champions',rduOpenChampions));
+  $('awardList').prepend(v11btn('Game Champions',()=>rdu143ShowProfileTab('Game Champions')));
 };
 const rduChampionAdmin=v11node('section',undefined,'v103adminSection');
 async function rduOpenChampionshipTitles(){
@@ -2505,7 +2504,7 @@ const rdu143Profile=$('page-profile');
 const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs');
 rdu143Tabs.setAttribute('aria-label','My Profile sections');
 const rdu143Panels=new Map();
-const rdu143TabLabels=['Overview','Game Stats','Game History','My Achievements','Former Championships','My Games','Other Players','Customize Myself'];
+const rdu143TabLabels=['Overview','Game Stats','Game History','My Achievements','Game Champions','My Games','Other Players','Customize Myself'];
 const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
 rdu143ProfileHeading.textContent='My Profile';
 rdu143ProfileHeading.after(rdu143Tabs);
@@ -2925,20 +2924,36 @@ async function rduRenderOtherPlayers(){
     }
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
-async function rduRenderFormerChampionships(){
-  const panel=rdu143Panel('Former Championships'),epoch=w9epoch;
-  const status=v11node('p','Loading former championships…');
+async function rduRenderProfileChampionships(){
+  const panel=rdu143Panel('Game Champions'),epoch=w9epoch;
+  const status=v11node('p','Loading championships…');
   panel.replaceChildren(status);
   try{
-    const {former=[]}=await rduChampionAPI('active');
+    const {items,former=[]}=await rduChampionAPI('active');
     if(epoch!==w9epoch||!status.isConnected)return;
-    if(!former.length){status.textContent='No championships have transferred from you yet.';return;}
-    status.remove();
+    const current=v11node('section'),previous=v11node('section');
+    current.append(v11node('h2','Current Championships'),v11node('p',
+      items.length+' active '+(items.length===1?'championship':'championships')));
+    previous.append(v11node('h2','Former Championships'));
+    if(!items.length)current.append(v11node('p','No active championships.'));
+    if(!former.length)previous.append(v11node('p','No championships have transferred from you yet.'));
+    for(const game of [...items].sort((a,b)=>String(b.heldSince).localeCompare(String(a.heldSince))||a.name.localeCompare(b.name))){
+      const row=v11node('article',undefined,'record rduProfileChampion');
+      const details=v11node('div');
+      details.append(v11node('h3',game.name),v11node('p','Champion since '+w9localDate(game.heldSince)));
+      if(game.bggId){
+        const link=v11node('a','Open game details');link.href='?bgg='+encodeURIComponent(game.bggId);
+        details.append(link);
+      }
+      row.append(rduChampionBadge(game),details);
+      current.append(row);
+    }
     for(const transfer of former){
       const row=v11node('article',undefined,'record');
       row.append(v11node('h3',transfer.game),v11node('p','Taken by '+transfer.successor+' · '+w9localDate(transfer.date)));
-      panel.append(row);
+      previous.append(row);
     }
+    panel.replaceChildren(current,previous);
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
 function rdu143ShowProfileTab(label){
@@ -2951,7 +2966,7 @@ function rdu143ShowProfileTab(label){
   if(label==='Overview')rdu143ProfileSummary(rdu143Summary,label);
   if(['Game Stats','Game History'].includes(label))rdu143ProfileSummary(rdu143Panel(label),label);
   if(label==='My Achievements')w9loadAwards();
-  if(label==='Former Championships')rduRenderFormerChampionships();
+  if(label==='Game Champions')rduRenderProfileChampionships();
   if(label==='Other Players')rduRenderOtherPlayers();
   if(label==='Customize Myself'){rdu143RenderRequests();rdu143PushPreferences(rdu143PushProfile);}
 }
@@ -2974,6 +2989,8 @@ const rdu143Style=v11node('style',`
 .rdu143ProfileTabs button{flex:0 0 auto;white-space:nowrap}
 .rdu143ProfileTabs [aria-pressed=true]{background:var(--primary);color:#171421}
 .rdu143ProfilePanel{margin-block:.5rem}
+.rduProfileChampion{display:flex;align-items:center;gap:.75rem}
+.rduProfileChampion .rduChampionBadge{width:4rem;height:4rem;flex:0 0 auto}
 .rduRelationshipMarkers{display:inline-flex;flex-wrap:wrap;gap:.35rem;margin-inline-start:.4rem;font-size:.85em}
 .rduRelationshipMarkers .fellowship{color:#e7bd52;font-weight:900}
 .rduRelationshipMarkers .rival{color:#ff545d}
