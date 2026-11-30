@@ -2356,20 +2356,8 @@ async function rduOpenChampions(memberId){
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
   try{
     const own=typeof memberId!=='string';
-    const {items,former}=await rduChampionAPI('active',own?{}:{memberId});
+    const {items}=await rduChampionAPI('active',own?{}:{memberId});
     draw(items);
-    if(own&&Array.isArray(former)){
-      const box=v11node('section',undefined,'record');
-      box.append(v11node('h3','Former Championships'));
-      if(!former.length)box.append(v11node('p','No championships have transferred from you yet.'));
-      for(const transfer of former){
-        const row=v11node('div');
-        row.append(v11node('strong',transfer.game),
-          v11node('p','Taken by '+transfer.successor+' · '+w9localDate(transfer.date)));
-        box.append(row);
-      }
-      grid.after(box);
-    }
   }
   catch(error){stats.textContent=error.message;}
 }
@@ -2517,7 +2505,7 @@ const rdu143Profile=$('page-profile');
 const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs');
 rdu143Tabs.setAttribute('aria-label','My Profile sections');
 const rdu143Panels=new Map();
-const rdu143TabLabels=['Overview','Game Stats','Game History','My Achievements','My Games','Other Players','Customize Myself'];
+const rdu143TabLabels=['Overview','Game Stats','Game History','My Achievements','Former Championships','My Games','Other Players','Customize Myself'];
 const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
 rdu143ProfileHeading.textContent='My Profile';
 rdu143ProfileHeading.after(rdu143Tabs);
@@ -2937,6 +2925,22 @@ async function rduRenderOtherPlayers(){
     }
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
+async function rduRenderFormerChampionships(){
+  const panel=rdu143Panel('Former Championships'),epoch=w9epoch;
+  const status=v11node('p','Loading former championships…');
+  panel.replaceChildren(status);
+  try{
+    const {former=[]}=await rduChampionAPI('active');
+    if(epoch!==w9epoch||!status.isConnected)return;
+    if(!former.length){status.textContent='No championships have transferred from you yet.';return;}
+    status.remove();
+    for(const transfer of former){
+      const row=v11node('article',undefined,'record');
+      row.append(v11node('h3',transfer.game),v11node('p','Taken by '+transfer.successor+' · '+w9localDate(transfer.date)));
+      panel.append(row);
+    }
+  }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
+}
 function rdu143ShowProfileTab(label){
   rdu143SelectedTab=label;
   for(const [name,{button,panel}] of rdu143Panels){
@@ -2947,6 +2951,7 @@ function rdu143ShowProfileTab(label){
   if(label==='Overview')rdu143ProfileSummary(rdu143Summary,label);
   if(['Game Stats','Game History'].includes(label))rdu143ProfileSummary(rdu143Panel(label),label);
   if(label==='My Achievements')w9loadAwards();
+  if(label==='Former Championships')rduRenderFormerChampionships();
   if(label==='Other Players')rduRenderOtherPlayers();
   if(label==='Customize Myself'){rdu143RenderRequests();rdu143PushPreferences(rdu143PushProfile);}
 }
