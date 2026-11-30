@@ -3307,17 +3307,24 @@ async function rduOpenMemberRewards(member){
     const awards=data.achievements.map(({id,name})=>({id,name,type:'achievement',unavailable:data.awards.includes(id),
       label:name+(manual('achievement',id)?' · Manually awarded':data.awards.includes(id)?' · Earned':'')}));
     const rewards=[...list('Meeples',meeples),...list('Awards and achievements',awards)];
+    const titleLabel=v11node('label','Cosmetic title (optional)');
+    const titleInput=v11node('input');
+    titleInput.type='text';titleInput.maxLength=80;
+    titleLabel.append(titleInput);form.append(titleLabel);
     status.textContent='';
     const review=v11btn('Review grants',async()=>{
       const people=recipients.filter(choice=>member||choice.box.checked);
       const chosen=rewards.filter(choice=>choice.box.checked);
+      const title=titleInput.value.trim();
+      if(title)chosen.push({id:title,name:'Title: '+title,type:'title'});
       if(!people.length||!chosen.length){status.textContent='Select at least one member and reward.';return;}
+      const requestID=title?crypto.randomUUID():undefined;
       const confirmPanel=v11node('section');
       const approve=v11btn('Confirm grants',async()=>{
         approve.disabled=true;
         try{
           const result=await w9api('rduMemberRewards',{operation:'grant',members:people.map(choice=>choice.id),
-            rewards:chosen.map(({id,type})=>({id,type}))});
+            rewards:chosen.map(({id,type})=>({id,type})),requestID});
           confirmPanel.remove();
           form.replaceChildren();
           status.textContent=result.granted+' new grants recorded.';
