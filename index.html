@@ -1304,7 +1304,15 @@ v101leaders=async function(){
       }
       card.append(numbers);
       card.classList.add('rdu143ScoreRow');
-      if(colors[player.rank])card.classList.add(colors[player.rank]);
+      if(colors[player.rank]){
+        card.classList.add(colors[player.rank]);
+        const medalColors={
+          1:['#805124','#ffc44e','#fff1a8'],
+          2:['#495a73','#aabdda','#edf6ff'],
+          3:['#774438','#cf875a','#ffcb9d']
+        };
+        numbers.prepend(rduScoreArtwork('medal',medalColors[player.rank]));
+      }
       const title=card.querySelector('strong,h3,h4')||card.firstElementChild;
       for(const [flag,label,symbol] of [['werewolf','The Werewolf','🐺'],['villager','The Villager','🧑‍🌾']]){
         if(!player[flag]||!title)continue;
@@ -2058,6 +2066,29 @@ const RDU_EVENT_PALETTES={
   Summer:['#528dc2','#214562','#ffe074'],Winter:['#6897b7','#263f57','#dceffa'],
   Fall:['#93495c','#432b32','#f6b477']
 };
+const RDU_EVENT_ART={
+  Christmas:['tree','🎄'],Thanksgiving:['harvest','🌾'],Halloween:['pumpkin','🎃'],
+  Easter:['egg','🥚'],Valentine:['heart','♥'],'St. Patrick’s Day':['clover','☘'],
+  'Independence Day':['star','★'],'New Year’s Eve':['sparkle','✦'],Birthday:['cake','🎂'],
+  Summer:['sun','☀'],Winter:['snow','❄'],Fall:['leaf','🍂']
+};
+const rduEventDecorationOptions=Object.fromEntries(Object.entries(RDU_EVENT_ART).map(([name,[id]])=>[id,name]));
+function rduEventDecoration(style){
+  if(style.decoration&&Object.hasOwn(rduEventDecorationOptions,style.decoration))return style.decoration;
+  if(Object.hasOwn(style,'decoration')&&style.decoration==='none')return '';
+  const match=Object.keys(RDU_EVENT_ART).find(name=>['border','background','accent'].every((key,i)=>style[key]?.toLowerCase()===RDU_EVENT_PALETTES[name][i]));
+  return match?RDU_EVENT_ART[match][0]:'';
+}
+function rduDecorateEvent(node,decoration){
+  let art=node.querySelector(':scope > .rduEventDecoration');
+  if(!decoration){art?.remove();return;}
+  if(!art){
+    art=v11node('span',undefined,'rduEventDecoration');
+    art.setAttribute('aria-hidden','true');
+    node.prepend(art);
+  }
+  art.textContent=RDU_EVENT_ART[rduEventDecorationOptions[decoration]][1];
+}
 async function rduOpenEventTheme(eventId){
   const dialog=v11node('dialog',undefined,'v103dialog v13dialog'), root=v11node('div');
   const status=v11node('p');status.setAttribute('role','status');
@@ -2073,10 +2104,15 @@ async function rduOpenEventTheme(eventId){
     const preview=v11node('div',undefined,'v12themePreview');
     const borderStyle=rduSuggestionSelect(['solid','dashed','double'],existing.borderStyle||'solid');
     const gradient=v11node('input');gradient.type='checkbox';gradient.checked=!!existing.gradientEnd;
+    const decoration=v11node('select');
+    decoration.add(new Option('None','none'));
+    for(const [id,name] of Object.entries(rduEventDecorationOptions))decoration.add(new Option(name,id));
+    decoration.value=rduEventDecoration(existing)||'none';
     const previewTitle=v11node('strong',event.title), previewButton=v11node('span','Going');
     previewButton.style.cssText='display:inline-block;padding:.3rem .6rem;border-radius:.4rem';
     preview.append(previewTitle,v11node('p','Event details'),previewButton);
     function show(){
+      rduDecorateEvent(preview,decoration.value==='none'?'':decoration.value);
       preview.style.borderColor=fields[0].value;
       preview.style.background=gradient.checked?'linear-gradient(135deg,'+fields[1].value+','+fields[8].value+')':fields[1].value;
       preview.style.borderStyle=borderStyle.value;
@@ -2094,11 +2130,11 @@ async function rduOpenEventTheme(eventId){
     }
     const presets=v11node('div',undefined,'resultButtons');
     for(const [name,palette] of Object.entries(RDU_EVENT_PALETTES)){
-      const tile=v11btn(name,()=>{gradient.checked=false;borderStyle.value='solid';assign(palette);});
+      const tile=v11btn(name,()=>{gradient.checked=false;borderStyle.value='solid';decoration.value=RDU_EVENT_ART[name]?.[0]||'none';assign(palette);});
       tile.style.backgroundColor=palette[1];tile.style.borderColor=palette[0];tile.style.color=palette[2];
       presets.append(tile);
     }
-    for(const field of fields)field.oninput=show;gradient.onchange=borderStyle.onchange=show;
+    for(const field of fields)field.oninput=show;gradient.onchange=borderStyle.onchange=decoration.onchange=show;
     const remembered=rduSuggestionSelect([],'','Choose a saved theme');
     const {presets:stored}=await w9api('rdu143ThemePresets',{operation:'list'});
     if(!dialog.isConnected)return;
@@ -2119,12 +2155,13 @@ async function rduOpenEventTheme(eventId){
       if(!style)return;
       borderStyle.value=style.borderStyle||'solid';
       gradient.checked=!!style.gradientEnd;
+      decoration.value=rduEventDecoration(style)||'none';
       assign(colors.map(key=>style[key]));
     };
     const save=v11btn('Save event theme',async()=>{
       save.disabled=true;
       try{
-        const style={...existing};
+        const style={...existing,decoration:decoration.value};
         for(const [i,key] of colors.entries())style[key]=fields[i].value;style.borderStyle=borderStyle.value;if(!gradient.checked)style.gradientEnd='';
         await w9api('saveEventStyleV12',{eventID:eventId,style});
         await v11refresh(true);dialog.close();
@@ -2136,19 +2173,21 @@ async function rduOpenEventTheme(eventId){
         if(!name)return;
         const style=Object.fromEntries(colors.map((key,i)=>[key,fields[i].value]));
         style.borderStyle=borderStyle.value;
+        style.decoration=decoration.value;
         if(!gradient.checked)style.gradientEnd='';
         try{
           await w9api('rdu143ThemePresets',{operation:'save',name,style});
           saved.set(name,style);refreshSaved();remembered.value=name;
           status.textContent='Theme saved across devices.';
         }catch(error){status.textContent=error.message;}
-      }),...fields.map((field,index)=>rduSuggestionLabel(['Border','Card background','Accent','Header background','Title','Description text','Button background','Button text','Gradient end'][index],field)),rduSuggestionLabel('Border style',borderStyle),rduSuggestionLabel('Use background gradient',gradient),preview,save);
+      }),...fields.map((field,index)=>rduSuggestionLabel(['Border','Card background','Accent','Header background','Title','Description text','Button background','Button text','Gradient end'][index],field)),rduSuggestionLabel('Border style',borderStyle),rduSuggestionLabel('Holiday decoration',decoration),rduSuggestionLabel('Use background gradient',gradient),preview,save);
     assign(colors.map((key,index)=>existing[key]||RDU_EVENT_PALETTES.Standard[index]));
   }catch(error){status.textContent=error.message;}
 }
 const rduPriorApplyStyle=v12applyStyle;
 v12applyStyle=function(node,style={}){
   rduPriorApplyStyle(node,style);
+  rduDecorateEvent(node,rduEventDecoration(style));
   const valid=value=>/^#[0-9a-f]{6}$/i.test(value||'');
   if(['solid','dashed','double'].includes(style.borderStyle))node.style.borderStyle=style.borderStyle;
   if(valid(style.background)&&valid(style.gradientEnd))node.style.backgroundImage='linear-gradient(135deg,'+style.background+','+style.gradientEnd+')';
@@ -2544,10 +2583,33 @@ function rdu143OpenMemberProfile(id){
     document.body.append(dialog);dialog.showModal();
   });
 }
+const RDU_SCORE_ART={
+  medal:['.1...1.','.11.11.','..121..','.12221.','1223221','1233321','1223221','.11111.'],
+  win:['.....1..','..1.12..','.12223..','.123321.','..23321.','..1111..','.133331.','11333311','..3113..','..1..1..'],
+  loss:['..111...','.122211.','12222221','12222221','.111111.','........','..3..3..','.3..3...','...3..3.']
+};
+function rduScoreArtwork(kind,colors){
+  const pixels=RDU_SCORE_ART[kind];
+  const art=v11node('canvas',undefined,'rduScoreArt');
+  art.width=pixels[0].length;
+  art.height=pixels.length;
+  art.setAttribute('aria-hidden','true');
+  const ctx=art.getContext('2d');
+  pixels.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+    if(pixel==='.')return;
+    ctx.fillStyle=colors[Number(pixel)-1];
+    ctx.fillRect(x,y,1,1);
+  }));
+  return art;
+}
 function rdu143StreakBadge(count,winning){
   const label=winning?'Current Win Streak Champion':'Current Losing Streak';
   const badge=v11node('details',undefined,'rdu143StreakBadge');
-  badge.append(v11node('summary',(winning?'🔥 ':'🌧 ')+count),v11node('p',label+' · '+count+' consecutive '+(winning?'wins':'losses')));
+  const summary=v11node('summary');
+  const palette=winning?['#bd3d42','#ff972e','#ffe67a']:['#516287','#91afd0','#87daff'];
+  summary.append(rduScoreArtwork(winning?'win':'loss',palette),document.createTextNode(String(count)));
+  summary.setAttribute('aria-label',label+' · '+count);
+  badge.append(summary,v11node('p',label+' · '+count+' consecutive '+(winning?'wins':'losses')));
   return badge;
 }
 function rdu143StatCards(stats){
@@ -2704,6 +2766,8 @@ const rdu143Style=v11node('style',`
 .token.rdu143TierGold{background:#695011!important;color:#fff1a6!important}
 .rdu143HistoryArt{width:56px;height:56px;object-fit:contain;float:right}
 .rdu143StreakBadge{display:inline-block;margin:.25rem}
+.rduScoreArt{width:22px;height:22px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-inline-end:.35rem}
+.rduEventDecoration{float:right;margin:.15rem .25rem .2rem .55rem;font-size:1.45rem;line-height:1;pointer-events:none}
 #page-leaderboards h2,.rduRetroScoreboard h3,.rduRetroScoreboard>.resultButtons,.rduScorePeriod{
   font-family:ui-monospace,'Courier New',monospace;font-weight:900;letter-spacing:.07em
 }
@@ -3026,7 +3090,7 @@ async function rdu143ReadEventDraft(){
   const style=rdu143DraftPresets.find(entry=>'preset:'+entry.name===selected)?.style||{border:palette[0],background:palette[1],accent:palette[2]};
   const items=[...rdu143DraftItems.children].map(row=>row.readDraft());
   return {photoMode,photoData,sourceEventID:rdu143DraftSource.value,items,
-    style:{...style,payment:rdu143DraftPayment.checked,amount:rdu143DraftAmount.value,note:rdu143DraftPaymentNote.value}};
+    style:{...style,decoration:style.decoration||RDU_EVENT_ART[selected]?.[0]||'none',payment:rdu143DraftPayment.checked,amount:rdu143DraftAmount.value,note:rdu143DraftPaymentNote.value}};
 }
 
 onAuthStateChanged(auth,user => {
