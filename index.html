@@ -1980,10 +1980,10 @@ for(const [label,value] of [['Active Rivals','activeRivals'],['Fellowship Member
   ['Rival and Fellowship Overlap','rivalFellowship'],['KOs Delivered','koDelivered'],['Annihilations Delivered','annihilationsDelivered']])
   rduSocialGroup.append(new Option(label,value));
 rduContributionMetric.append(rduSocialGroup);
-const rduTeachingGroup=v11node('optgroup');rduTeachingGroup.label='Game Teaching';
+const rduTeachingGroup=v11node('optgroup');rduTeachingGroup.label='Mentorship';
 rduTeachingGroup.append(new Option('Games Taught','gamesTaught'),new Option('Unique Games Taught','uniqueGamesTaught'));
 rduContributionMetric.append(rduTeachingGroup,new Option('Active Game Championships','activeChampionships'));
-const rduPeriodMetrics=['fulfilledItems','koDelivered','annihilationsDelivered'];
+const rduPeriodMetrics=['fulfilledItems','koDelivered','annihilationsDelivered','gamesTaught','uniqueGamesTaught'];
 const rduThresholdOptions=v11node('datalist');rduThresholdOptions.id='rduDefeatThresholds';
 rduContributionMetric.after(rduThresholdOptions);
 rduContributionPeriod.append(new Option('Lifetime','lifetime'),new Option('Current season','season'));
@@ -2731,7 +2731,8 @@ function rdu143StatCards(stats){
   const grid=v11node('div',undefined,'profile-grid');
   if(stats.gamesTaught!==undefined){
     for(const [label,value] of [['Games Taught · Lifetime',stats.gamesTaught],
-      ['Unique Games Taught',stats.uniqueGamesTaught],['Games Taught · Current Season',stats.seasonTaught]])
+      ['Unique Games Taught · Lifetime',stats.uniqueGamesTaught],['Games Taught · Current Season',stats.seasonTaught],
+      ['Unique Games Taught · Current Season',stats.seasonUniqueGamesTaught]])
       grid.append(v11node('p',label+' '+value,'record'));
   }
   for(const [title,value] of [['Plays',stats.plays],['Wins',stats.wins],['Losses',stats.losses],['Medaled',stats.medals],
