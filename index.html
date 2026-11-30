@@ -451,7 +451,7 @@ async function v103photos(){const epoch=w9epoch;try{const r=await w9api('gallery
 // Optional event links, saved with the existing event editor.
 const v103labels=['Info','Potluck Signup','Purchase Tickets','Event Website'],v103linkBox=w9el('div');v103linkBox.innerHTML='<h3>Optional event links</h3>';for(const [i,label] of v103labels.entries()){const l=w9el('label',label),input=w9el('input');input.type='url';input.id='v103link'+i;input.placeholder='https://';l.append(input);v103linkBox.append(l);}$('eventForm').querySelector('button').before(v103linkBox);const v103editOld=$('eventEdit').onchange;$('eventEdit').onchange=()=>{v103editOld();const e=w9eventsCache.find(e=>e.id===$('eventEdit').value);v103labels.forEach((l,i)=>$('v103link'+i).value=e?.links?.find(x=>x.label===l)?.url||'');};
 
-$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);const draft=await rdu143ReadEventDraft();await w9api('adminSaveEvent',{id:v102eventID,draft,template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
+$('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();if($('eventVisibility').value==='Invite only'&&(!v14inviteReady||!v14eventGuests.size))throw Error(v14inviteReady?'Choose at least one approved member.':'Wait for the invitation list to load or check the message in the event form.');const links=v103labels.map((label,i)=>({label,url:$('v103link'+i).value.trim()})).filter(x=>x.url);const draft=await rdu143ReadEventDraft();await w9api('adminSaveEvent',{id:v102eventID,draft,eventAchievement:rduEventBadgeValue(),template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value,links,...($('eventVisibility').value==='Invite only'?{invitees:[...v14eventGuests]}:{})});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
 const v14visibility=$('eventVisibility');
 v14visibility.add(new Option('Invite only','Invite only'));
 const v14guestField=w9el('fieldset',undefined,'record');
@@ -3042,7 +3042,68 @@ rdu143EventDraft.append(v11node('summary','Photo, Requested Items, theme and pay
   rduSuggestionLabel('Reuse event photo',rdu143DraftSource),rduSuggestionLabel('Theme',rdu143DraftTheme),
   rduSuggestionLabel('Enable event payment',rdu143DraftPayment),rduSuggestionLabel('Amount',rdu143DraftAmount),
   rduSuggestionLabel('Payment note',rdu143DraftPaymentNote),v11btn('Add requested item',rdu143DraftItem),rdu143DraftItems);
-$('eventForm').querySelector('button[type=submit],button:not([type])').before(rdu143EventDraft);
+const rduEventBadgeEnabled=v11node('input'),rduEventBadgeName=v11node('input');
+const rduEventBadgeDescription=v11node('textarea'),rduEventBadgeArtwork=v11node('input');
+rduEventBadgeEnabled.type='checkbox';rduEventBadgeArtwork.type='url';
+rduEventBadgeName.maxLength=100;rduEventBadgeDescription.maxLength=500;rduEventBadgeArtwork.maxLength=500;
+const rduEventBadgeFields=v11node('div'),rduEventBadgeBox=v11node('fieldset');
+rduEventBadgeFields.append(rduSuggestionLabel('Badge name',rduEventBadgeName),
+  rduSuggestionLabel('Badge description',rduEventBadgeDescription),rduSuggestionLabel('Badge artwork URL (optional)',rduEventBadgeArtwork));
+rduEventBadgeBox.append(v11node('legend','Event achievement'),
+  rduSuggestionLabel('Award a badge for confirmed attendance',rduEventBadgeEnabled),rduEventBadgeFields);
+rduEventBadgeEnabled.onchange=()=>{
+  rduEventBadgeFields.hidden=!rduEventBadgeEnabled.checked;
+  rduEventBadgeName.required=rduEventBadgeEnabled.checked;
+  for(const field of rduEventBadgeFields.querySelectorAll('input,textarea'))field.disabled=!rduEventBadgeEnabled.checked;
+};
+function rduSetEventBadge(badge){
+  rduEventBadgeEnabled.checked=!!badge;
+  rduEventBadgeName.value=badge?.name||'';
+  rduEventBadgeDescription.value=badge?.description||'';
+  rduEventBadgeArtwork.value=badge?.artwork||'';
+  rduEventBadgeEnabled.onchange();
+}
+function rduEventBadgeValue(){
+  return rduEventBadgeEnabled.checked?{name:rduEventBadgeName.value,description:rduEventBadgeDescription.value,artwork:rduEventBadgeArtwork.value}:null;
+}
+rduSetEventBadge(null);
+$('eventForm').querySelector('button[type=submit],button:not([type])').before(
+  rdu143EventDraft,rduEventBadgeBox,v11btn('Preview event',rduPreviewEvent));
+async function rduPreviewEvent(){
+  const draft=await rdu143ReadEventDraft().catch(error=>{ $('pageNotice').textContent=error.message;return undefined; });
+  if(draft===undefined)return;
+  const id=$('eventEdit').value;
+  const visibility=$('eventVisibility').value;
+  const start=$('eventStart').value;
+  const dialog=v11node('dialog',undefined,'v103dialog'),root=v11node('div');
+  dialog.append(v11node('h2','Event preview'),v11node('p',visibility+' · Preview only'),root,
+    v11btn('Close preview',()=>dialog.close()));
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);dialog.showModal();
+  const photos=key=>v11hub?.events?.find(row=>row.id===key)?.photo||v11pub?.photos?.[key];
+  const photo=draft?.photoMode==='reuse'?photos(draft.sourceEventID):draft?undefined:photos(id);
+  const event={id,title:$('eventTitle').value||'Untitled event',start:Date.now(),description:$('eventDesc').value,
+    location:$('eventLocation').value||$('eventPublic').value,visibility,links:[]};
+  v11renderEvent(root,event,{photo},false);
+  const card=root.querySelector('.eventCard');
+  const info=card.querySelector('.v11eventInfo');
+  info.textContent=(start?start.replace('T',' ')+' ET':'Date and time pending')+(event.location?' · '+event.location:'');
+  const style=draft?.style||v11hub?.styles?.[id]||v11pub?.styles?.[id]||{};
+  v12applyStyle(card,style);
+  if(draft?.photoData){
+    const image=v11node('img',undefined,'v11eventPhoto');image.src=draft.photoData;image.alt='Selected event photo';
+    card.querySelector('.v111eventPlaceholder')?.replaceWith(image);
+  }
+  const items=draft?.items.filter(item=>item.name)||[];
+  if(items.length){
+    const list=v11node('ul');
+    for(const item of items)list.append(v11node('li',item.name+(item.needed?' · '+item.needed+' needed':'')));
+    card.append(v11node('h4','Requested items'),list);
+  }
+  if(style.payment)card.append(v11node('p','Event payment'+(style.amount?' · $'+style.amount:'')+(style.note?' · '+style.note:'')));
+  const badge=rduEventBadgeValue();
+  if(badge?.name)card.append(v11node('h4',badge.name),v11node('p',badge.description));
+}
 rdu143DraftMode.onchange=()=>{
   rdu143DraftFile.closest('label').hidden=rdu143DraftMode.value!=='custom';
   rdu143DraftSource.closest('label').hidden=rdu143DraftMode.value!=='reuse';
@@ -3050,6 +3111,7 @@ rdu143DraftMode.onchange=()=>{
 rdu143DraftMode.onchange();
 async function rdu143RefreshDraftControls(){
   const previous=w9eventsCache.find(event=>event.id===$('eventEdit').value);
+  rduSetEventBadge(previous?.eventAchievement);
   rdu143EventDraft.hidden=!!previous&&previous.status!=='Draft';
   rdu143EventDraft.open=!rdu143EventDraft.hidden;
   rdu143DraftMode.value='default';rdu143DraftFile.value='';rdu143DraftPayment.checked=false;
