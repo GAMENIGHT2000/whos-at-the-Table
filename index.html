@@ -2475,9 +2475,22 @@ async function rdu143RenderRequests(){
   }catch(error){if(epoch===w9epoch)rdu143Requests.textContent=error.message;}
 }
 
-const rdu143RequestManager=v11node('details');
-rdu143RequestManager.style.gridColumn='1 / -1';adminTiles.prepend(rdu143RequestManager);
-rdu143RequestManager.ontoggle=()=>{if(rdu143RequestManager.open)rdu143RenderRequestManager();};
+function rdu143AdminTool(title,icon,load){
+  const section=v11node('section',undefined,'v103adminSection');
+  section.hidden=true;
+  section.append(v11node('h2',title));
+  adminRoot.append(section);
+  adminSections.push(section);
+  const tile=v103tile(['',icon,title],()=>{
+    adminTiles.hidden=true;
+    adminBack.hidden=false;
+    for(const panel of adminSections)panel.hidden=panel!==section;
+    load();
+  });
+  adminTiles.append(tile);
+  return {section,tile};
+}
+const {section:rdu143RequestManager,tile:rdu143RequestTile}=rdu143AdminTool('Profile Change Requests','♙',rdu143RenderRequestManager);
 let rdu143Managing=false;
 async function rdu143RenderRequestManager(){
   if(w9role!=='Admin'||rdu143Managing)return;
@@ -2486,8 +2499,8 @@ async function rdu143RenderRequestManager(){
   try{
     const {items,pending}=await rdu143RequestAction('manage');
     if(epoch!==w9epoch)return;
-    rdu143RequestManager.replaceChildren(v11node('summary','Profile Change Requests'+(pending?' ('+pending+')':'')));
-    if(!rdu143RequestManager.open)return;
+    rdu143RequestTile.lastElementChild.textContent='Profile Change Requests'+(pending?' ('+pending+')':'');
+    rdu143RequestManager.replaceChildren(v11node('h2','Profile Change Requests'));
     for(const item of items){
       const card=v11node('article',undefined,'record');
       card.append(v11img(item),v11node('h3',item.name),v11node('p',item.title+' · '+item.kind+' · '+item.status),
@@ -2516,20 +2529,15 @@ async function rdu143RenderRequestManager(){
       rdu143RequestManager.append(card);
     }
   }catch(error){
-    if(epoch===w9epoch)rdu143RequestManager.replaceChildren(v11node('summary','Profile Change Requests'),v11node('p',error.message));
+    if(epoch===w9epoch)rdu143RequestManager.replaceChildren(v11node('h2','Profile Change Requests'),v11node('p',error.message));
   }finally{rdu143Managing=false;}
 }
-rdu143RequestManager.append(v11node('summary','Profile Change Requests'));
-
-
-const rdu143RewardManager=v11node('details');
-rdu143RewardManager.append(v11node('summary','Achievement meeple rewards'));
-rdu143RewardManager.style.gridColumn='1 / -1';adminTiles.prepend(rdu143RewardManager);
-rdu143RewardManager.ontoggle=async()=>{
-  if(!rdu143RewardManager.open||w9role!=='Admin')return;
+const {section:rdu143RewardManager}=rdu143AdminTool('Achievement Meeple Rewards','♜',rdu143RenderRewardManager);
+async function rdu143RenderRewardManager(){
+  if(w9role!=='Admin')return;
   const epoch=w9epoch;
   const status=v11node('p','Loading achievements…');
-  rdu143RewardManager.replaceChildren(v11node('summary','Achievement meeple rewards'),status);
+  rdu143RewardManager.replaceChildren(v11node('h2','Achievement Meeple Rewards'),status);
   try{
     const {achievements,rewards}=await w9api('rdu143Meeples',{operation:'manage'});
     if(epoch!==w9epoch)return;
@@ -2566,7 +2574,7 @@ rdu143RewardManager.ontoggle=async()=>{
     rdu143RewardManager.append(field,options,save);
     rdu143RewardManager.append(status);
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
-};
+}
 const rdu143Summary=v11node('div');
 rdu143Overview.append(rdu143Summary);
 let rdu143SelectedTab='Overview';
