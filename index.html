@@ -1139,6 +1139,8 @@ function rduDrawRoster(){
     row.classList.toggle('rduPickedPlayer',!!registered);
     const title=row.querySelector('.rduPlayerName');
     if(title){title.hidden=!registered;title.textContent=registered?registered.name+(registered.guest?' (Guest)':''):'';}
+    row.querySelector('.rduTaught')?.remove();
+    if(registered&&!registered.guest)title.after(rduTaughtButton(registered));
   }
   const query=rduRosterSearch.value.trim().toLowerCase();
   rduRosterButtons.replaceChildren();
@@ -1208,6 +1210,7 @@ function rduDrawTeamSetup(){
         rduDrawTeamSetup();
       }));
       if(team)row.append(v11btn('Remove',()=>{rduAssignments.delete(player.id);rduDrawTeamSetup();}));
+      if(team&&!player.guest)row.append(rduTaughtButton(player));
       if(team?.independent){
         const select=v13selectOptions([{id:'Win',name:'Win'},{id:'Loss',name:'Loss'}],selection.outcome,'Choose result');
         select.setAttribute('aria-label',player.name+' independent result');select.onchange=()=>selection.outcome=select.value;
@@ -1246,7 +1249,7 @@ v112scoreUI=function(){
   rduDrawTeamSetup();
 };
 rduMode.onchange=v112scoreUI;
-v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session)return;w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:'',opinion:b.dataset.opinion};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome))throw Error('Choose Win or Lose for each player without a score.');const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);const r=await w9api('saveV101',{sessionID:sid,mode,order,players,expansions,...(rduLogTeachers?.session===sid?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,mode,order,locked:true,expansions};v112confirm(v112current);$('pageNotice').textContent='✓ Game results saved. Rankings update as other players join.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
+v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session)return;w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:'',opinion:b.dataset.opinion};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome))throw Error('Choose Win or Lose for each player without a score.');const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);const r=await w9api('saveV101',{sessionID:sid,mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,mode,order,locked:true,expansions};v112confirm(v112current);$('pageNotice').textContent='✓ Game results saved. Rankings update as other players join.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
 function rduStandingsLabel(kind,start){
   const year=start.slice(0,4);
@@ -2748,12 +2751,60 @@ function rdu143StatCards(stats){
   return grid;
 }
 let rduLogTeachers=null;
+let rduTeacherRead=null;
+function rduSyncTaughtButtons(){
+  const ids=rduLogTeachers?.session===v101session?rduLogTeachers.ids:[];
+  for(const button of v112form.querySelectorAll('.rduTaught'))
+    button.setAttribute('aria-pressed',String(ids.includes(button.dataset.teacher)));
+}
+function rduTaughtButton(player){
+  const button=v11btn('🎓 Taught',()=>w9run(async()=>{
+    const session=v101session;
+    if(!session||!await rduLoadLogTeachers(session))return;
+    const ids=new Set(rduLogTeachers.ids);
+    if(ids.has(player.id))ids.delete(player.id);else ids.add(player.id);
+    rduLogTeachers={session,ids:[...ids],dirty:true};
+    rduSyncTaughtButtons();
+  }));
+  button.classList.add('rduTaught');
+  button.dataset.teacher=player.id;
+  button.setAttribute('aria-label','Taught: '+player.name);
+  button.setAttribute('aria-pressed',String(rduLogTeachers?.session===v101session&&!!rduLogTeachers?.ids.includes(player.id)));
+  return button;
+}
+async function rduLoadLogTeachers(session){
+  if(rduLogTeachers?.session===session)return true;
+  if(rduTeacherRead?.session!==session){
+    const epoch=w9epoch, pending={session};
+    pending.promise=(async()=>{
+      const {teachers}=v112current?.locked?
+        await w9api('rduTeaching',{operation:'list',sessionID:session}):{teachers:[]};
+      if(epoch!==w9epoch||session!==v101session)return false;
+      rduLogTeachers={session,ids:teachers,dirty:false};
+      rduSyncTaughtButtons();
+      return true;
+    })().finally(()=>{if(rduTeacherRead===pending)rduTeacherRead=null;});
+    rduTeacherRead=pending;
+  }
+  return rduTeacherRead.promise;
+}
+const rduConfirmBeforeTeaching=v112confirm;
+v112confirm=function(session,expansions){
+  rduConfirmBeforeTeaching(session,expansions);
+  if(rduLogTeachers?.session!==session.id)rduLogTeachers=null;
+  if(session.locked)rduLoadLogTeachers(session.id).catch(()=>{});
+  rduSyncTaughtButtons();
+};
 $('playerRows').before(v11btn('Teach Game',async()=>{
   if(!v101session){$('pageNotice').textContent='Start or join a game session first.';return;}
   const session=v101session;
-  const saved=rduLogTeachers?.session===session?rduLogTeachers.ids:
-    await w9api('rduTeaching',{operation:'list',sessionID:session}).then(value=>value.teachers).catch(()=>[]);
-  if(session===v101session)rduPickTeachers(saved,ids=>{rduLogTeachers={session,ids};});
+  try{
+    if(await rduLoadLogTeachers(session))rduPickTeachers(rduLogTeachers.ids,ids=>{
+      if(session!==v101session)return;
+      rduLogTeachers={session,ids,dirty:true};
+      rduSyncTaughtButtons();
+    });
+  }catch(error){$('pageNotice').textContent=error.message;}
 }));
 async function rduPickTeachers(initial,save){
   const dialog=v11node('dialog',undefined,'v103dialog'),list=v11node('fieldset'),status=v11node('p','Loading members…');
@@ -2990,6 +3041,7 @@ const rdu143Style=v11node('style',`
 .rdu143ProfileTabs button{flex:0 0 auto;white-space:nowrap}
 .rdu143ProfileTabs [aria-pressed=true]{background:var(--primary);color:#171421}
 .rdu143ProfilePanel{margin-block:.5rem}
+button.rduTaught[aria-pressed=true]{background:#ffcf57;color:#201419;border-color:#ffcf57}
 .rduProfileChampion{display:flex;align-items:center;gap:.75rem}
 .rduProfileChampion .rduChampionBadge{width:4rem;height:4rem;flex:0 0 auto}
 .rduRelationshipMarkers{display:inline-flex;flex-wrap:wrap;gap:.35rem;margin-inline-start:.4rem;font-size:.85em}
@@ -3495,6 +3547,8 @@ async function rdu143ReadEventDraft(){
 
 onAuthStateChanged(auth,user => {
   syncVersion++;
+  rduLogTeachers=null;
+  rduTeacherRead=null;
   rdu143PendingDiscord.replaceChildren();
   rdu143PushPending.replaceChildren();
   rdu143MembershipReviewOpened=false;
