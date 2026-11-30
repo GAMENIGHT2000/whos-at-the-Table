@@ -2354,7 +2354,23 @@ async function rduOpenChampions(memberId){
   }
   dialog.append(v11node('h2','Game Champions'),stats,grid,v11btn('Close',()=>dialog.close()));
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
-  try{const {items}=await rduChampionAPI('active',typeof memberId==='string'?{memberId}:{});draw(items);}
+  try{
+    const own=typeof memberId!=='string';
+    const {items,former}=await rduChampionAPI('active',own?{}:{memberId});
+    draw(items);
+    if(own&&Array.isArray(former)){
+      const box=v11node('section',undefined,'record');
+      box.append(v11node('h3','Former Championships'));
+      if(!former.length)box.append(v11node('p','No championships have transferred from you yet.'));
+      for(const transfer of former){
+        const row=v11node('div');
+        row.append(v11node('strong',transfer.game),
+          v11node('p','Taken by '+transfer.successor+' · '+w9localDate(transfer.date)));
+        box.append(row);
+      }
+      grid.after(box);
+    }
+  }
   catch(error){stats.textContent=error.message;}
 }
 $('page-profile').append(v11btn('Game Champions',rduOpenChampions));
