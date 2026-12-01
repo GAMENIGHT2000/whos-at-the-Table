@@ -1982,14 +1982,17 @@ const rduContributionMetric=$('awardMetric'),rduContributionPeriod=v11node('sele
 const rduContributionGroup=v11node('optgroup');rduContributionGroup.label='Event Contributions';
 rduContributionGroup.append(new Option('Requested Items Fulfilled','fulfilledItems'));
 rduContributionMetric.append(rduContributionGroup);
-const rduSocialGroup=v11node('optgroup');rduSocialGroup.label='Relationships and Competitive Defeats';
+const rduSocialGroup=v11node('optgroup');rduSocialGroup.label='Relationships';
 for(const [label,value] of [['Active Rivals','activeRivals'],['Fellowship Members','fellowshipMembers'],
-  ['Rival and Fellowship Overlap','rivalFellowship'],['KOs Delivered','koDelivered'],['Annihilations Delivered','annihilationsDelivered']])
+  ['Rival and Fellowship Overlap','rivalFellowship']])
   rduSocialGroup.append(new Option(label,value));
-rduContributionMetric.append(rduSocialGroup);
+const rduCompetitiveGroup=v11node('optgroup');rduCompetitiveGroup.label='Competitive Defeats';
+rduCompetitiveGroup.append(new Option('KOs Delivered','koDelivered'),new Option('Annihilations Delivered','annihilationsDelivered'));
+const rduChampionshipGroup=v11node('optgroup');rduChampionshipGroup.label='Championships';
+rduChampionshipGroup.append(new Option('Active Game Championships','activeChampionships'));
 const rduTeachingGroup=v11node('optgroup');rduTeachingGroup.label='Mentorship';
 rduTeachingGroup.append(new Option('Games Taught','gamesTaught'),new Option('Unique Games Taught','uniqueGamesTaught'));
-rduContributionMetric.append(rduTeachingGroup,new Option('Active Game Championships','activeChampionships'));
+rduContributionMetric.append(rduSocialGroup,rduCompetitiveGroup,rduChampionshipGroup,rduTeachingGroup);
 const rduPeriodMetrics=['fulfilledItems','koDelivered','annihilationsDelivered','gamesTaught','uniqueGamesTaught'];
 const rduThresholdOptions=v11node('datalist');rduThresholdOptions.id='rduDefeatThresholds';
 rduContributionMetric.after(rduThresholdOptions);
@@ -3267,13 +3270,11 @@ v11renderNotes=function(){
   if(w9role!=='Admin')return;
   const epoch=w9epoch;
   const shortcut=v11btn('Review New Memberships',rduOpenPendingMemberships);
-  shortcut.hidden=true;
   $('v11Notes').prepend(shortcut);
   w9api('adminListMembers').then(({members})=>{
     if(epoch!==w9epoch||!shortcut.isConnected)return;
     const pending=members.filter(member=>member.status==='Pending').length;
-    shortcut.textContent='Review New Memberships ('+pending+')';
-    shortcut.hidden=pending===0;
+    if(pending>0)shortcut.textContent='Review New Memberships ('+pending+')';
   }).catch(()=>{});
 };
 
