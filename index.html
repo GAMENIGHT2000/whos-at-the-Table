@@ -634,6 +634,40 @@ rduLevelFields.after(w9button('Preview milestone migration',()=>w9run(async()=>{
     rduMigrationPreview.replaceChildren(v11node('p',result.created+' created · '+result.upgraded+' upgraded'));
   })));
 })),rduMigrationPreview);
+const rduOwnedApprovalsButton=w9button('Review Games Owned levels',async()=>{
+  const dialog=v11node('dialog',undefined,'v103dialog');
+  dialog.setAttribute('aria-label','Games Owned level approvals');
+  const list=v11node('div'),status=v11node('p');
+  status.setAttribute('role','status');
+  async function load(){
+    const {items}=await w9api('adminOwnedLevelApprovals');
+    list.replaceChildren();
+    if(!items.length)list.append(v11node('p','No Games Owned levels are waiting for approval.'));
+    for(const item of items){
+      const row=v11node('div',undefined,'record');
+      row.append(v11node('h3',item.memberName+' · '+item.trackName+' Level '+item.level),
+        v11node('p',item.count+' games owned · '+item.target+' required'));
+      const approve=v11btn('Approve Level '+item.level,async()=>{
+        approve.disabled=true;
+        try{
+          await w9api('adminApproveOwnedLevel',{memberID:item.memberID,
+            achievementID:item.achievementID,level:item.level});
+          status.textContent='Approved Level '+item.level+' for '+item.memberName+'.';
+          await load();
+        }catch(error){status.textContent=error.message;approve.disabled=false;}
+      });
+      row.append(approve);list.append(row);
+    }
+  }
+  status.textContent='Loading approvals…';
+  dialog.append(v11node('h2','Games Owned level approvals'),status,list,
+    v11btn('Close',()=>dialog.close()));
+  dialog.addEventListener('close',()=>{dialog.remove();rduOwnedApprovalsButton.focus();},{once:true});
+  document.body.append(dialog);dialog.showModal();
+  try{await load();status.textContent='';}
+  catch(error){status.textContent=error.message;}
+});
+rduMigrationPreview.after(rduOwnedApprovalsButton);
 
 rduLevelMode.onchange=rduDrawLevels;rduDrawLevels();
 $('awardMetric').addEventListener('change',rduDrawLevelArt);
