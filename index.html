@@ -1337,9 +1337,13 @@ v101leaders=async function(){
         if(relationships.has(player.id))title.append(rduRelationshipMarkers(relationships.get(player.id)));
         const count=championships[player.id];
         if(count){
-          const trophy=v11btn(String(count),()=>rduOpenChampions(player.id));
-          trophy.classList.add('rduChampionshipTrophy');
+          const trophy=v11btn('',()=>rduOpenChampions(player.id,player.name));
+          trophy.classList.add('rduRelationshipMarker','rduChampionshipTrophy');
           trophy.setAttribute('aria-label',count+' active '+(count===1?'championship':'championships'));
+          trophy.setAttribute('aria-haspopup','dialog');
+          const icon=v11node('span','🏆','rduRelationshipIcon');
+          icon.setAttribute('aria-hidden','true');
+          trophy.append(icon,document.createTextNode(' × '+count));
           title.append(trophy);
         }
       }
@@ -2340,8 +2344,10 @@ function rduChampionBadge(game){
 }
 const rduPriorToken=v104token;
 v104token=function(item){return item.champion?rduChampionBadge(item.champion):rduPriorToken(item);};
-async function rduOpenChampions(memberId){
+async function rduOpenChampions(memberId,memberName){
   const dialog=v11node('dialog',undefined,'v103dialog v13dialog');
+  const heading=memberName?'Games '+memberName+' is champion of':'Game Champions';
+  dialog.setAttribute('aria-label',heading);
   const stats=v11node('p'), grid=v11node('div',undefined,'rduChampionGrid');
   stats.textContent='Loading earned Champion badges…';
   function show(game){
@@ -2358,11 +2364,12 @@ async function rduOpenChampions(memberId){
     stats.textContent=earned.length+' active '+(earned.length===1?'championship':'championships');
     for(const game of earned){
       const card=v11btn(game.name,()=>show(game));
+      card.setAttribute('aria-label',game.name);
       card.prepend(rduChampionBadge(game));grid.append(card);
     }
     if(!earned.length)grid.append(v11node('p','No active championships.'));
   }
-  dialog.append(v11node('h2','Game Champions'),stats,grid,v11btn('Close',()=>dialog.close()));
+  dialog.append(v11node('h2',heading),stats,grid,v11btn('Close',()=>dialog.close()));
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
   try{
     const own=typeof memberId!=='string';
@@ -2946,14 +2953,34 @@ async function rdu143ProfileSummary(panel,label){
 
 function rduRelationshipMarkers(player){
   const markers=v11node('span',undefined,'rduRelationshipMarkers');
-  for(const [show,symbol,label,kind] of [
-    [player.fellowship,'○','Fellowship','fellowship'],[player.rival,'●','Rival','rival'],
-    [player.ko,'🩸 × '+player.ko,'KOs received: '+player.ko,'ko'],
-    [player.annihilated,'☠ × '+player.annihilated,'Annihilated defeats received: '+player.annihilated,'skull']
+  for(const [show,symbol,label,kind,description,count] of [
+    [player.fellowship,'○','Fellowship','fellowship','You’ve played together in cooperative games or on the same team enough times to earn Fellowship.'],
+    [player.rival,'●','Rival','rival','Your head-to-head results reached the rivalry threshold this season.'],
+    [player.ko,'🩸','KO','ko','A large defeat based on the score gap compared with the game’s average score.',player.ko],
+    [player.annihilated,'☠','Annihilation','skull','A defeat with an even larger score gap than a KO.',player.annihilated]
   ]){
     if(!show)continue;
-    const marker=v11node('span',symbol,kind);
-    marker.setAttribute('role','img');marker.setAttribute('aria-label',label);marker.title=label;
+    const summary=count==null?label:label+' defeats received: '+count;
+    const marker=v11btn('',event=>{
+      event.stopPropagation();
+      const dialog=v11node('dialog',undefined,'v103dialog');
+      dialog.setAttribute('aria-label',label);
+      dialog.append(v11node('h3',label),v11node('p',description));
+      if(count!=null)dialog.append(v11node('p',count+' received this season.'));
+      const close=v11btn('Close',()=>dialog.close());
+      dialog.append(close);
+      dialog.addEventListener('close',()=>{dialog.remove();marker.focus();},{once:true});
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    marker.classList.add('rduRelationshipMarker',kind);
+    marker.setAttribute('aria-label',summary);
+    marker.setAttribute('aria-haspopup','dialog');
+    marker.title=summary;
+    const icon=v11node('span',symbol,'rduRelationshipIcon');
+    icon.setAttribute('aria-hidden','true');
+    marker.append(icon);
+    if(count!=null)marker.append(document.createTextNode(' × '+count));
     markers.append(marker);
   }
   return markers;
@@ -3052,9 +3079,11 @@ button.rduTaught[aria-pressed=true]{background:#ffcf57;color:#201419;border-colo
 .rduProfileChampion{display:flex;align-items:center;gap:.75rem}
 .rduProfileChampion .rduChampionBadge{width:4rem;height:4rem;flex:0 0 auto}
 .rduRelationshipMarkers{display:inline-flex;flex-wrap:wrap;gap:.35rem;margin-inline-start:.4rem;font-size:.85em}
+.rduRelationshipMarker{display:inline-flex;align-items:center;gap:.2em;padding:.15em .35em;font-size:inherit;line-height:1}
+.rduRelationshipMarker.ko .rduRelationshipIcon,.rduRelationshipMarker.skull .rduRelationshipIcon,.rduChampionshipTrophy .rduRelationshipIcon{font-size:2em}
 .rduRelationshipMarkers .fellowship{color:#e7bd52;font-weight:900}
 .rduRelationshipMarkers .rival{color:#ff545d}
-button.rduChampionshipTrophy,button.rduChampionshipTrophy:hover{display:inline-grid;place-items:start center;padding:.13rem .28rem 0;margin-inline-start:.35rem;width:2.25rem;height:1.85rem;background:#ffcf57;color:#000;border:0;font-weight:900;font-size:.72rem;clip-path:polygon(0 0,100% 0,94% 45%,73% 56%,59% 65%,59% 83%,76% 83%,76% 100%,24% 100%,24% 83%,41% 83%,41% 65%,27% 56%,6% 45%)}
+.rduChampionshipTrophy{margin-inline-start:.35rem;font-size:.85em}
 .v111burst{padding:8px!important;max-height:calc(100dvh - 20px);overflow:auto!important;box-sizing:border-box}
 .v111burstInner{padding:clamp(42px,12vw,68px) clamp(30px,10vw,60px)!important;overflow-wrap:anywhere}
 .v111burstInner h2{font-family:Impact,'Arial Black',sans-serif;font-size:clamp(1.45rem,6vw,2.8rem);line-height:1.05}
