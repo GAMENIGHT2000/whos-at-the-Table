@@ -3071,8 +3071,9 @@ w9show=function(page){
   return result;
 };
 const rdu143Style=v11node('style',`
-.rdu143ProfileTabs{display:flex;gap:5px;overflow-x:auto;padding:.3rem 0 .65rem}
-.rdu143ProfileTabs button{flex:0 0 auto;white-space:nowrap}
+.rdu143ProfileTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:.3rem 0 .65rem}
+.rdu143ProfileTabs button{min-width:0;min-height:44px;padding:.4rem .2rem;white-space:normal}
+@media(max-width:480px){.rdu143ProfileTabs button.secondary{font-size:.72rem;padding:.35rem .1rem;overflow-wrap:anywhere}}
 .rdu143ProfileTabs [aria-pressed=true]{background:var(--primary);color:#171421}
 .rdu143ProfilePanel{margin-block:.5rem}
 button.rduTaught[aria-pressed=true]{background:#ffcf57;color:#201419;border-color:#ffcf57}
