@@ -69,16 +69,20 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   function home() {
     screen('Player Aid');
     const grid = el('div');
-    grid.className = 'aid-grid';
+    grid.className = 'aid-grid aid-tool-grid';
     content.append(grid);
-    for (const [label, open] of [
-      ['🎲 Log a Play', log], ['🏁 Who’s First?', first], ['🧮 Score Sheets', drafts],
-      ['➕ Tracker', tracker], ['✋ I Passed!', passed], ['⏱ Turn Timer', timer]
+    for (const [icon, label, open] of [
+      ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first], ['🧮', 'Score Sheets', drafts],
+      ['➕', 'Tracker', tracker], ['✋', 'I Passed!', passed], ['⏱', 'Turn Timer', timer]
     ]) {
-      button(label, () => {
+      const tile = button(label, () => {
         if (open === log || open === first) dialog.close();
         open();
       }, grid);
+      const illustration = el('span', icon);
+      illustration.className = 'aid-tool-icon';
+      illustration.setAttribute('aria-hidden', 'true');
+      tile.prepend(illustration);
     }
     const mute = button(read('muted', false) ? 'Sound off' : 'Sound on', () => {
       write('muted', !read('muted', false));

@@ -48,3 +48,21 @@
 .aid-sheet-scroll thead { position: sticky; top: 0; background: #20182e; z-index: 1; }
 .aid-score-total { display: block; color: #ffd477; font-size: 1.2em; font-weight: 800; font-variant-numeric: tabular-nums; }
 .aid-sheet-scroll tr > :first-child { position: sticky; left: 0; white-space: nowrap; background: #20182e; }
+.aid-tool-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  max-width: 24rem;
+  margin-inline: auto;
+}
+.player-aid .aid-tool-grid button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .4rem;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: .4rem;
+  font-weight: 700;
+}
+.aid-tool-icon { font-size: clamp(1.65rem, 7vw, 2.8rem); line-height: 1; }
