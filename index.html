@@ -989,6 +989,12 @@ async function v10open(route,selected){
       } finally { show.disabled=false; }
     });
     rulebooks.append(show,documents);
+    if (id === '199792') {
+      w9api('rduEverdellRules',{operation:'status'}).then(result=>{
+        if(result.enabled && current()) rulebooks.append(w9button('Ask a Rule',rduAskEverdellRule));
+      }).catch(()=>{});
+    }
+
     actions.append(rulebooks);
   }
   actions.append(status);
@@ -4853,4 +4859,103 @@ document.head.append(v11node('style',`
   .rduSurveyDialog button[aria-pressed=true]{background:#2454aa;color:white;border-color:#8fb4ff}
   .rduSurveyDialog [hidden],.v12featuredInfo button[hidden]{display:none!important}
 `));
+const everdellRulesPdf = 'https://d3l66gvjdr7rqw.cloudfront.net/Templates/865280/myimages/everdell_1738433381380.pdf';
+
+function rduAskEverdellRule() {
+  const dialog = w9el('dialog',undefined,'v103dialog rduRulesChat');
+  dialog.setAttribute('aria-label','Ask a Rule · Everdell');
+  const log = w9el('div',undefined,'rduRulesLog');
+  log.setAttribute('role','log');
+  log.setAttribute('aria-label','Rules conversation');
+  const status = w9el('p');
+  status.setAttribute('role','status');
+  const form = w9el('form');
+  const label = w9el('label','Ask a question or follow up');
+  const input = w9el('textarea');
+  input.required = true;
+  input.maxLength = 1200;
+  input.rows = 2;
+  input.placeholder = 'Can I play from the Meadow?';
+  label.append(input);
+  const actions = w9el('div',undefined,'rduRulesActions');
+  const send = w9el('button','Send');
+  send.type = 'submit';
+  const close = w9button('Close',()=>dialog.close());
+  const reset = w9button('New chat',()=>{
+    messages.length = 0;
+    input.value = status.textContent = '';
+    log.replaceChildren();
+    input.focus();
+  });
+  const rulebook = w9el('a','Open base-game rulebook');
+  rulebook.href = everdellRulesPdf;
+  rulebook.target = '_blank';
+  rulebook.rel = 'noopener noreferrer';
+  const messages = [];
+
+  function showTurn(role,text,citations=[]) {
+    const turn = w9el('article',undefined,role === 'user' ? 'rduRulesUser' : 'rduRulesAnswer');
+    turn.append(w9el('strong',role === 'user' ? 'You' : 'Rules chat'),w9el('p',text));
+    for(const page of citations){
+      const link = w9el('a','Rulebook · page '+page.printedPage);
+      link.href = page.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      turn.append(link);
+    }
+    log.append(turn);
+    log.scrollTop=log.scrollHeight;
+    return turn;
+  }
+
+  form.onsubmit = async event=>{
+    event.preventDefault();
+    const content=input.value.trim();
+    if(!content || send.disabled) return;
+    const question={role:'user',content};
+    const turn=showTurn(question.role,content);
+    input.value='';
+    input.disabled=send.disabled=reset.disabled=true;
+    status.textContent='Checking the Everdell rulebook…';
+    try {
+      const result=await w9api('rduEverdellRules',{messages:[...messages.slice(-8),question]});
+      messages.push(question,{role:'assistant',content:result.answer});
+      showTurn('assistant',result.answer,result.citations);
+      status.textContent='';
+    } catch(error) {
+      turn.remove();
+      input.value=content;
+      status.textContent=error.message;
+    } finally {
+      input.disabled=send.disabled=reset.disabled=false;
+      if(dialog.open) input.focus();
+    }
+  };
+  input.addEventListener('keydown',event=>{
+    if(event.key==='Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  actions.append(send,reset,close);
+  form.append(label,actions);
+  dialog.append(w9el('h2','Ask a Rule · Everdell'),rulebook,log,status,form);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
+document.head.append(w9el('style',`
+.rduRulesChat{width:min(650px,calc(100% - 24px));max-height:90dvh}
+.rduRulesChat[open]{display:flex;flex-direction:column;gap:.65rem}
+.rduRulesChat h2,.rduRulesChat [role=status]{margin:0}
+.rduRulesChat [role=status]:empty,.rduRulesLog:empty{display:none}
+.rduRulesLog{min-height:0;overflow:auto;display:grid;gap:.5rem;overscroll-behavior:contain}
+.rduRulesLog article{padding:.6rem .8rem;border-radius:.6rem;border:1px solid rgba(150,150,180,.4)}
+.rduRulesLog p{margin:.25rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rduRulesLog a+a{margin-left:.6rem}
+.rduRulesUser{justify-self:end;background:rgba(65,105,190,.2)}
+.rduRulesActions{display:flex;flex-wrap:wrap;gap:.45rem}
+.rduRulesActions button{min-height:44px}
+`));
+
 </script></body></html>
