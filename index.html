@@ -4175,6 +4175,63 @@ v112form.onsubmit = function(event) {
   document.body.append(dialog);
   dialog.showModal();
 };
+
+let rduLogPlayersDialog;
+const rduLogSelectPlayers = v11btn('Select players',async () => {
+  const sessionID = v101session;
+  const epoch = w9epoch;
+  if (!sessionID || v112current?.editable === false || rduLogPlayersDialog?.open) return;
+  try {
+    const {openPlayerAid} = await import('./player-aid.mjs?v=ordered-log');
+    if (epoch !== w9epoch || sessionID !== v101session || rduLogPlayersDialog?.open) return;
+    const root = $('playerRows');
+    const rows = [...root.children];
+    const savedRows = new Map(rows.map(row => [row.querySelector('.playerID').value,row]));
+    rduLogPlayersDialog = openPlayerAid({
+      owner:auth.currentUser.uid,
+      roster:async () => rduOrderedPlayers(),
+      playerSelection:{
+        initial:[...savedRows.keys()],
+        apply:players => {
+          if (epoch !== w9epoch || sessionID !== v101session || v112current?.editable === false) return;
+          for (const player of players) {
+            const existing = savedRows.get(player.id);
+            if (existing) root.append(existing);
+            else v101row(player.id);
+          }
+          const selected = new Set(players.map(player => player.id));
+          for (const row of rows) {
+            const id = row.querySelector('.playerID').value;
+            if (id !== '__guest__' && !selected.has(id)) row.remove();
+            if (id === '__guest__') root.append(row);
+          }
+          rduDrawRoster();
+          v112scoreUI();
+          rduQueueDraft();
+        }
+      }
+    });
+  } catch (error) { $('pageNotice').textContent = error.message; }
+});
+$('playerRows').before(rduLogSelectPlayers);
+$('playerRows').addEventListener('keydown',event => {
+  if (event.key !== 'Enter' || !event.target.matches('.score')) return;
+  event.preventDefault();
+  const scores = [...$('playerRows').querySelectorAll('.score')].filter(input => !input.hidden && input.getClientRects().length);
+  const index = scores.indexOf(event.target);
+  if (index >= 0 && scores[index + 1]) scores[index + 1].focus();
+  else v112save.focus();
+});
+
+const rduSyncModeForPlayerPicker = v112scoreUI;
+v112scoreUI = function() {
+  rduSyncModeForPlayerPicker();
+  for (const score of $('playerRows').querySelectorAll('.score')) score.enterKeyHint = 'next';
+  rduRoster.hidden = true;
+  rduLogSelectPlayers.hidden = $('sessionMode').value === 'Team vs. Team';
+  rduLogSelectPlayers.disabled = !v101session || v112current?.editable === false;
+};
+
 const rduPlayerAidRole = () => ['Member','Officer','Admin'].includes(w9role) && !!auth.currentUser;
 let rduPlayerAidDialog;
 const rduPlayerAidApproved = w9approved;
@@ -4185,6 +4242,7 @@ w9approved = function(role) {
 };
 const rduPlayerAidReset = w9reset;
 w9reset = function() {
+  rduLogPlayersDialog?.close();
   rduReviewPlayDialog?.close();
   rduPlayerAidDialog?.close();
   v111firstBtn.hidden = true;
@@ -4198,7 +4256,7 @@ v111firstBtn.onclick = async () => {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=square-tools');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=ordered-log');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,

@@ -1,4 +1,4 @@
-export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, initialTool}) {
+export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, playerSelection}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -90,7 +90,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     });
     mute.setAttribute('aria-pressed', String(!read('muted', false)));
   }
-  async function pick(next) {
+  async function pick(next, initial = []) {
     screen('Select players in seating order');
     const panel = el('div');
     content.append(panel);
@@ -103,7 +103,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
       search.type = 'search';
       search.placeholder = 'Search players';
       search.setAttribute('aria-label', 'Search players');
-      const selected = [];
+      const selected = initial.map(id => players.find(player => player.id === id)).filter(Boolean);
       const order = el('ol');
       const options = el('div');
       options.className = 'aid-grid';
@@ -522,7 +522,10 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   dialog.append(heading, controls, content, status);
   document.body.append(dialog);
   dialog.addEventListener('close', () => { clearInterval(tick); dialog.remove(); }, {once:true});
-  if (initialTool === 'tracker') tracker();
+  if (playerSelection) pick(players => {
+    dialog.close();
+    playerSelection.apply(players);
+  }, playerSelection.initial);
   else home();
   dialog.showModal();
   return dialog;
