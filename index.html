@@ -1083,7 +1083,7 @@ function v11renderEvent(root,e,d,member,featured=false){const c=v11node('article
 const v11oldRender=w9renderEvents;w9renderEvents=function(root,events,member){if(member){v11eventList=events;if(!v11hub){root.replaceChildren(v11node('p','Loading event tools…'));return;}v11renderEvents(root,events,true);}else{v11pub.events=events;v11renderEvents(root,events,false);}};
 function v11renderEvents(root,events,member){root.replaceChildren();for(const [i,e] of events.entries()){const d=member?v11hub?.events.find(x=>x.id===e.id):{photo:v11pub.photos?.[e.id]};v11renderEvent(root,e,d,member,i===0);}if(!events.length)root.append(v11node('p','No upcoming events have been posted.'));}
 function v11renderHome(){if(!v11hub||w9page!=='home')return;v11moodRender();const e=v11eventList[0];v11HomeEvent.replaceChildren();if(e)v11renderEvent(v11HomeEvent,e,v11hub.events.find(x=>x.id===e.id),true,true);else v11HomeEvent.append(v11node('p','No upcoming events have been posted.'));}
-function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('Mark all read',()=>v11write('saveReadV11',{},v11renderNotes)));for(const n of v11hub?.notifications||[]){const row=v11node('div',undefined,'v11notice'+(!n.read?' unread':''));row.append(v11node('strong',n.message),v11node('p',new Date(n.date).toLocaleString()));root.append(row);}if(!v11hub?.notifications.length)root.append(v11node('p','No notifications yet.'));}
+function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('Mark all read',()=>v11write('saveReadV11',{},v11renderNotes)));for(const n of v11hub?.notifications||[]){const row=v11node('div',undefined,'v11notice'+(!n.read&&!rduReadAlertIds.has(n.id)?' unread':''));row.append(v11node('strong',n.message),v11node('p',new Date(n.date).toLocaleString()));root.append(row);}if(!v11hub?.notifications.length)root.append(v11node('p','No notifications yet.'));}
 async function v11refresh(force=false){if(!w9role||!auth.currentUser)return;if(v11fetching&&!force)return v11fetching;const gen=++v11generation,epoch=w9epoch;const promise=(async()=>{try{const h=await w9api('hubV11',{compact:w9page!=='directory'&&w9page!=='arrivals',homeTable:w9page==='home',detailEvent:w9page==='eventdetail'?v12selectedEvent:''}),e={events:Array.isArray(h.eventList)?h.eventList:(await (force?v104oldApi('events'):w9api('events'))).events};if(gen!==v11generation||epoch!==w9epoch)return;v11hub=h;v11eventList=e.events;v11bell.textContent='🔔'+(h.unread?' '+h.unread:'');v11bell.hidden=false;v11apply(h.settings);v11moodRender();if(w9page==='home')v11renderHome();if(w9page==='events')v11renderEvents($('eventsList'),e.events,true);if(w9page==='notifications')v11renderNotes();if(w9page==='arrivals')v11arrivals();if(w9page==='directory')v11directoryExtras();if(w9page==='profile')v11profileExtra();}catch(err){if(epoch===w9epoch){v11HomeEvent.textContent='Event tools unavailable: '+err.message;$('pageNotice').textContent=err.message;}}})();v11fetching=promise;try{await promise;}finally{if(v11fetching===promise)v11fetching=null;}}
 const v11oldPublic=w9public;w9public=async function(){await v11oldPublic();try{const r=await v11publicApi('publicV11');v11pub={...v11pub,...r};if(!w9role)v11apply(r.settings);if(v11pub.events)v11renderEvents($('publicEventList'),v11pub.events,false);}catch(e){/* V10.4 backend remains usable until upgraded */}};
 function v11directoryExtras(){if(!v11hub)return;const root=$('directoryList');for(const [i,c] of [...root.children].entries()){if(c.tagName!=='ARTICLE')continue;c.querySelector('.v11directoryInfo')?.remove();const p=v11hub.members.find(p=>p.id===c.dataset.v11Member);if(!p)continue;const box=v11node('div',undefined,'v11directoryInfo');const lines=[p.moods.join(' · '),p.note,p.games.map(g=>V11_INTENTS[g.intent]+' '+g.name).join(' · ')].filter(Boolean);for(const e of v11eventList){const r=v11hub.events.find(x=>x.id===e.id)?.people.find(x=>x.id===p.id);if(r)lines.push(e.title+' · '+(r.status==='Here'?'Here':r.status==='Maybe'?'Maybe':'Coming')+' · '+v11time(r.eta)+(r.guest?' · +1':''));}for(const l of lines)box.append(v11node('p',l));c.append(box);}}
@@ -1783,10 +1783,10 @@ for(const b of [...$('tileGrid').children])if(/^(My Achievements|Leaderboards|Lo
 const v13extra=v11node('div',undefined,'v13MoreMenu');v13more.append(v13extra);
 function v13moreRender(){v13extra.replaceChildren();for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
 // Dedicated five-button dock and equal-size header controls.
-Object.assign(v112iconPaths,{Awards:'<circle cx="12" cy="8" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',Rank:'<path d="M8 4h8v7a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 15v5M8 21h8"/>',More:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',Bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',Mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/>'});
-const v13awardNav=v11btn('',()=>w9show('achievements')),v13logNav=v11btn('',()=>w9show('log')),v13rankNav=v11btn('',()=>w9show('leaderboards')),v13moreNav=v11btn('',()=>w9show('more')),v13moodNav=v11btn('',()=>v13openMood());
-for(const [b,key,label] of [[v13awardNav,'Awards','Achievements'],[v13logNav,'Log','Log Game'],[v13rankNav,'Rank','Leaderboard'],[v13moreNav,'More','More'],[v11bell,'Bell','Alerts'],[v13moodNav,'Mood','Mood'],[v111firstBtn,'First','Who’s First?']])v112navButton(b,key,label);
-v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);v111utility.replaceChildren(v11bell,v13moodNav,v111firstBtn,v103discord);v111utility.classList.add('v13top');
+Object.assign(v112iconPaths,{Games:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M12 12h.01M16 16h.01" stroke-width="3" stroke-linecap="round"/>',Awards:'<circle cx="12" cy="8" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',Rank:'<path d="M8 4h8v7a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 15v5M8 21h8"/>',More:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',Bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',Mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/>'});
+const v13awardNav=v11btn('',()=>w9show('achievements')),v13logNav=v11btn('',()=>w9show('log')),v13rankNav=v11btn('',()=>w9show('leaderboards')),v13moreNav=v11btn('',()=>w9show('more')),v13gamesNav=v11btn('',()=>w9show('library'));
+for(const [b,key,label] of [[v13awardNav,'Awards','Achievements'],[v13logNav,'Log','Log Game'],[v13rankNav,'Rank','Leaderboard'],[v13moreNav,'More','More'],[v11bell,'Bell','Alerts'],[v13gamesNav,'Games','Games'],[v111firstBtn,'First','Who’s First?']])v112navButton(b,key,label);
+v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);v111utility.replaceChildren(v11bell,v13gamesNav,v111firstBtn,v103discord);v111utility.classList.add('v13top');
 // Discord's familiar controller-face glyph, logo only; screen reader label remains.
 v103discord.replaceChildren();const v13discordIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');v13discordIcon.setAttribute('viewBox','0 0 24 24');v13discordIcon.setAttribute('aria-hidden','true');v13discordIcon.innerHTML='<path fill="currentColor" d="M19.7 5.2a18 18 0 0 0-4.4-1.4l-.6 1.2a16.5 16.5 0 0 0-5.4 0l-.6-1.2a18 18 0 0 0-4.4 1.4C1.5 9.4.8 13.5 1.4 17.5a18 18 0 0 0 5.5 2.8l1.2-1.9-1.8-.9.4-.3a13 13 0 0 0 10.6 0l.4.3-1.8.9 1.2 1.9a18 18 0 0 0 5.5-2.8c.7-4.6-.8-8.6-2.9-12.3ZM8.6 15.1c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.8 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>';v103discord.append(v13discordIcon);v103discord.setAttribute('aria-label','Discord');v103discord.title='Open Discord';v103discord.onclick=()=>{if(!w9role)return;const a=$('discordLink')?.querySelector('a');if(a?.href)window.open(a.href,'_blank','noopener,noreferrer');else w9show('discord');};
 v103header.append(v111utility);v103header.after(v11announce,v111first);v11announce.setAttribute('role','status');v11announce.classList.add('v13announcement');
@@ -1827,7 +1827,8 @@ const v13carousel=v12carousel;v12carousel=function(root,events,member,feature=tr
 // No additional gallery lookup or duplicate events request when navigating Home/Events.
 const v13show=w9show;w9show=function(page){if(!w9role)return;if(page==='more'||page==='events'){if(page==='events'&&w9page!=='events')v13eventLimit=5;if(!v102showPage(page))return;v111back.hidden=false;if(page==='more')v13moreRender();else{v12carousel($('eventsList'),v11eventList,true,false);v11refresh();}}else v13show(page);for(const b of v103nav.children)b.removeAttribute('aria-current');const btn={home:$('homeNav'),achievements:v13awardNav,log:v13logNav,leaderboards:v13rankNav}[w9page]||v13moreNav;btn.setAttribute('aria-current','page');};
 // Notification centre uses the existing unread-message and earned-reward queues in addition to server reminders.
-function v13bellRender(){const messages=v13ChatUnread,count=(v11hub?.unread||0)+messages+(v111pendingAwards?.length||0)+v104pendingCount;v112navButton(v11bell,'Bell','Alerts','Notifications'+(count?' — '+count+' unread':''));if(count)v11bell.append(v11node('span',String(count),'v112badgeCount'));}
+const rduReadAlertIds = new Set();
+function v13bellRender(){const count=(v11hub?.notifications||[]).filter(alert=>!alert.read&&!rduReadAlertIds.has(alert.id)).length;v112navButton(v11bell,'Bell','Alerts','Notifications'+(count?' — '+count+' unread':''));if(count)v11bell.append(v11node('span',String(count),'v112badgeCount'));}
 const v13notes=v11renderNotes;v11renderNotes=function(){v13notes();const root=$('v11Notes'),messages=v13ChatUnread;root.prepend(v11btn('Messages'+(messages?' · '+messages+' unread':''),()=>v103inbox()),v11btn('Achievements'+(v111pendingAwards.length?' · '+v111pendingAwards.length+' new':''),()=>w9show('achievements')));if(w9role==='Admin'&&v104pendingCount)root.prepend(v11btn('Attendance reminders · '+v104pendingCount,()=>w9show('chat')));};const v13mail=v104updateMail;v104updateMail=function(){v13mail();v13ChatUnread=Object.entries(chatRooms?.unread||{}).reduce((sum,[room,count])=>sum+(room==='general'?0:Number(count||0)),0);v13bellRender();};
 const v13refresh=v11refresh;v11refresh=async function(force=false){await v13refresh(force);if(w9role){v13bellRender();if(w9page==='notifications')v11renderNotes();}};
 const v13awardCheck=v103awardCheck;v103awardCheck=async function(draw=false){await v13awardCheck(draw);if(w9role)v13bellRender();};
@@ -4793,6 +4794,7 @@ async function rduOpenNightPlan(event) {
 const rduSurveyShortcut = v11btn('Game Survey',()=>rduOpenGameSurvey(),true);
 rdu143Tabs.before(rduSurveyShortcut);
 rduSurveyShortcut.classList.add('rduSurveyShortcut');
+rduSurveyShortcut.after(v11btn('Mood',v13openMood));
 const rduSurveyProfile = rdu143Panel('My Games');
 rduSurveyProfile.append(v11btn('Take Game Survey',()=>rduOpenGameSurvey()));
 adminSections[4].prepend(v11btn('Game Survey Priorities',()=>rduOpenGameSurvey(true)));
@@ -4957,5 +4959,41 @@ document.head.append(w9el('style',`
 .rduRulesActions{display:flex;flex-wrap:wrap;gap:.45rem}
 .rduRulesActions button{min-height:44px}
 `));
+
+let rduMarkingAlerts = false;
+const rduAlertsPreviousReset = w9reset;
+w9reset = function() {
+  rduReadAlertIds.clear();
+  rduMarkingAlerts = false;
+  return rduAlertsPreviousReset();
+};
+const rduAlertsPreviousRender = v11renderNotes;
+v11renderNotes = function() {
+  if (w9page === 'notifications' && !rduMarkingAlerts) {
+    const unread = v11hub?.notifications?.filter(alert=>!alert.read && !rduReadAlertIds.has(alert.id)) || [];
+    if (unread.length) {
+      const epoch = w9epoch;
+      const ids = unread.map(alert=>alert.id);
+      ids.forEach(id=>rduReadAlertIds.add(id));
+      rduMarkingAlerts = true;
+      v13bellRender();
+      w9api('saveReadV11').then(()=>{
+        if (epoch !== w9epoch) return;
+        for (const alert of v11hub?.notifications || []) {
+          if (rduReadAlertIds.has(alert.id)) alert.read = true;
+        }
+        v13bellRender();
+      }).catch(error=>{
+        if (epoch !== w9epoch) return;
+        ids.forEach(id=>rduReadAlertIds.delete(id));
+        v13bellRender();
+        $('pageNotice').textContent = 'Could not mark alerts as read. ' + error.message;
+      }).finally(()=>{
+        if (epoch === w9epoch) rduMarkingAlerts = false;
+      });
+    }
+  }
+  rduAlertsPreviousRender();
+};
 
 </script></body></html>
