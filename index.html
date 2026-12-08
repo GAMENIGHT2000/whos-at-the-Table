@@ -949,6 +949,28 @@ async function v10open(route,selected){
     room.append(w9button('Game Room Controls',()=>{v104roomID=id;w9show('room');}));
     actions.append(room);
   }
+  if (role === 'Admin' && /^\d{1,10}$/.test(id)) {
+    const nfcURL = new URL('/', 'https://rdugamenight.com');
+    nfcURL.searchParams.set('bgg', id);
+    const nfcStatus = w9el('p');
+    nfcStatus.setAttribute('role', 'status');
+    const copy = w9button('Copy NFC URL', async () => {
+      if (w9role !== 'Admin' || !current()) return;
+      try {
+        await navigator.clipboard.writeText(nfcURL.href);
+        nfcStatus.textContent = 'NFC URL copied.';
+      } catch {
+        const field = w9el('input');
+        field.readOnly = true;
+        field.value = nfcURL.href;
+        field.setAttribute('aria-label','NFC URL');
+        nfcStatus.replaceChildren(document.createTextNode('Copy this NFC URL: '),field);
+        field.focus();
+        field.select();
+      }
+    });
+    facts.append(copy,nfcStatus);
+  }
   actions.append(status);
   columns.append(info,actions);
   root.replaceChildren(hero,columns);
