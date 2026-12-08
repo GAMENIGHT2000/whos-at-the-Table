@@ -4503,4 +4503,281 @@ v111firstBtn.onclick = async () => {
     $('pageNotice').textContent = 'Could not open Player Aid. Please try again.';
   }
 };
+const rduSurveyFlags = [['favorite','Favorite'],['wantToPlay','Want to play'],['wantToLearn','Want to learn']];
+const rduSurveyTiers = ['Priority','Good','Filler','','Remove'];
+const rduSurveyPageSize = 24;
+const rduPlanFilters = ['All','Under 90 minutes','Under 30 minutes','2+ hours','Filler','Social deduction','Cooperative'];
+
+function rduSurveySort(a,b) {
+  return rduSurveyTiers.indexOf(a.tier) - rduSurveyTiers.indexOf(b.tier)
+    || (!a.tier ? (b.added || 0) - (a.added || 0) : 0)
+    || b.interest - a.interest || (a.rank || Infinity) - (b.rank || Infinity)
+    || a.name.localeCompare(b.name);
+}
+
+function rduSurveyDialog(title) {
+  const dialog = v11node('dialog',undefined,'v103dialog rduSurveyDialog');
+  const root = v11node('div');
+  dialog.append(v11node('h2',title),root,v11btn('Close',()=>dialog.close()));
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  return root;
+}
+
+async function rduOpenGameSurvey(manage = false) {
+  const root = rduSurveyDialog(manage ? 'Game Survey Priorities' : 'Game Survey');
+  const close = root.nextElementSibling;
+  root.textContent = 'Loading games…';
+  const api = (operation, fields) => w9api('rduGameSurvey',{operation,...fields});
+  try {
+    const response = await api(manage ? 'manage' : 'survey');
+    const games = response.games.sort(rduSurveySort);
+    const changes = new Map();
+    let step = response.step === 'teach' ? 'teach' : 'interests';
+    let visible = rduSurveyPageSize;
+    const message = v11node('p');
+    message.setAttribute('role','status');
+    const search = v11node('input');
+    search.type = 'search';
+    search.placeholder = 'Search games';
+    search.setAttribute('aria-label','Search games');
+    const title = v11node('h3');
+    const rows = v11node('div',undefined,'rduSurveyRows');
+    const controls = v11node('div',undefined,'rduSurveyControls');
+    const more = v11btn('Show more games',()=>{visible += rduSurveyPageSize; draw();});
+    async function save(next, exit) {
+      for (const button of root.querySelectorAll('button')) button.disabled = true;
+      close.disabled = true;
+      try {
+        await api(manage ? 'prioritize' : 'save',{changes:[...changes.values()],step:next});
+        changes.clear();
+        if (exit) root.closest('dialog').close();
+        else {
+          step = next;
+          visible = rduSurveyPageSize;
+          search.value = '';
+          message.textContent = 'Progress saved.';
+        }
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        close.disabled = false;
+        if (root.isConnected) draw();
+      }
+    }
+    function draw() {
+      title.textContent = manage ? 'Set survey priorities' : step === 'teach' ? 'Which games can you teach?' : 'Which games would you like to play or learn?';
+      const query = search.value.trim().toLocaleLowerCase();
+      const results = games.filter(game => game.name.toLocaleLowerCase().includes(query));
+      rows.replaceChildren();
+      for (const game of results.slice(0,visible)) {
+        const row = v11node('article',undefined,'rduSurveyRow');
+        const label = v11node('div');
+        label.append(v11node('strong',game.name),v11node('small',[game.tier,game.rank ? 'BGG #' + game.rank : '',game.minutes ? game.minutes + ' min' : ''].filter(Boolean).join(' · ')));
+        const buttons = v11node('div',undefined,'rduSurveyControls');
+        const options = manage ? rduSurveyTiers.filter(Boolean).map(tier=>[tier,tier]) : step === 'teach' ? [['canTeach','Can teach']] : rduSurveyFlags;
+        for (const [value,labelText] of options) {
+          const button = v11btn(labelText,()=>{
+            if (manage) {
+              game.tier = game.tier === value ? '' : value;
+              changes.set(game.id,{id:game.id,tier:game.tier});
+            } else {
+              game.mine[value] = !game.mine[value];
+              changes.set(game.id + '|' + value,{id:game.id,flag:value,value:game.mine[value]});
+            }
+            for (const control of buttons.children) {
+              const key = control.dataset.value;
+              control.setAttribute('aria-pressed',String(manage ? key === game.tier : !!game.mine[key]));
+            }
+          });
+          button.dataset.value = value;
+          button.setAttribute('aria-pressed',String(manage ? game.tier === value : !!game.mine[value]));
+          buttons.append(button);
+        }
+        row.append(label,buttons);
+        rows.append(row);
+      }
+      if (!results.length) rows.append(v11node('p','No matching games.'));
+      more.hidden = results.length <= visible;
+      more.disabled = false;
+      controls.replaceChildren();
+      if (manage) controls.append(v11btn('Save priorities',()=>save(step,true),true));
+      else {
+        if (step === 'teach') controls.append(v11btn('Back to preferences',()=>save('interests',false)));
+        controls.append(v11btn('Finish later',()=>save(step,true)),
+          v11btn(step === 'teach' ? 'Finish survey' : 'Next · Can teach',()=>save(step === 'teach' ? 'complete' : 'teach',step === 'teach'),true));
+      }
+    }
+    search.oninput = ()=>{visible = rduSurveyPageSize;draw();};
+    close.onclick = ()=>{if (!changes.size || confirm('Close without saving these changes?')) root.closest('dialog').close();};
+    root.closest('dialog').addEventListener('cancel',event=>{
+      if (close.disabled || (changes.size && !confirm('Close without saving these changes?'))) event.preventDefault();
+    });
+    root.replaceChildren(title,search,controls,message,rows,more);
+    if (manage) {
+      const refresh = v11btn('Refresh BGG rankings',async()=>{
+        refresh.disabled = true;
+        let offset = 0;
+        try {
+          while (offset !== null && root.isConnected) {
+            message.textContent = 'Refreshing BoardGameGeek rankings… ' + offset;
+            const batch = await api('refreshRanks',{offset});
+            offset = batch.next;
+          }
+          if (!root.isConnected) return;
+          const latest = await api('manage');
+          const updated = new Map(latest.games.map(game=>[game.id,game.rank]));
+          for (const game of games) game.rank = updated.get(game.id) ?? game.rank;
+          games.sort(rduSurveySort);
+          message.textContent = 'BoardGameGeek rankings refreshed.';
+          draw();
+        } catch (error) {
+          message.textContent = error.message;
+        } finally {
+          refresh.disabled = false;
+        }
+      });
+      const announce = v11btn('Send survey reminder',async()=>{
+        announce.disabled = true;
+        try {
+          const result = await api('announce');
+          message.textContent = result.added ? 'Inbox reminders sent: ' + result.added + '. Phone notifications queued: ' + result.queued + '.' : 'No new reminders were needed.';
+        } catch (error) {
+          message.textContent = error.message;
+        } finally {
+          announce.disabled = false;
+        }
+      });
+      search.after(refresh,announce,v11node('p','Remove hides a game from the member survey. Tap a selected priority again to clear it.'));
+    }
+    draw();
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
+
+function rduPlanMatches(game, filter) {
+  const tags = [...(game.category || []),...(game.mechanic || [])].join(' ').toLowerCase();
+  if (filter === 'Under 90 minutes') return game.minutes > 0 && game.minutes < 90;
+  if (filter === 'Under 30 minutes') return game.minutes > 0 && game.minutes < 30;
+  if (filter === '2+ hours') return game.minutes >= 120;
+  if (filter === 'Filler') return game.tier === 'Filler';
+  if (filter === 'Social deduction') return /social deduction|deduction.*hidden roles|hidden roles.*deduction/.test(tags);
+  if (filter === 'Cooperative') return /cooperative/.test(tags);
+  return true;
+}
+
+async function rduOpenNightPlan(event) {
+  const root = rduSurveyDialog('Plan Our Night');
+  root.textContent = 'Loading attendance and preferences…';
+  try {
+    const {games,attendees} = await w9api('rduGameSurvey',{operation:'plan',eventId:event.id});
+    const groupSize = attendees.reduce((sum,person)=>sum+1+person.guests,0);
+    const choices = v11node('div',undefined,'rduPlanFilters');
+    const results = v11node('div',undefined,'rduSurveyRows');
+    const selected = new Set();
+    const shortlist = v11node('p');
+    const groupOnly = v11node('input');
+    groupOnly.type = 'checkbox';
+    const groupLabel = v11node('label');
+    groupLabel.append(groupOnly,document.createTextNode(' Fits the full group'));
+    let filter = 'All';
+    let visible = rduSurveyPageSize;
+    const more = v11btn('Show more games',()=>{visible += rduSurveyPageSize;draw();});
+    const strength = game => Number(!!game.people.canTeach?.length);
+    const support = game => new Set(rduSurveyFlags.flatMap(([flag])=>game.people[flag] || [])).size;
+    function draw() {
+      [...choices.children].forEach(button=>button.setAttribute('aria-pressed',String(button.textContent === filter)));
+      const matching = games.filter(game => rduPlanMatches(game,filter) && (!groupOnly.checked ||
+        (game.minPlayers > 0 && game.minPlayers <= groupSize && game.maxPlayers >= groupSize)))
+        .sort((a,b)=>strength(b)-strength(a) || support(b)-support(a) || rduSurveySort(a,b));
+      shortlist.textContent = selected.size ? 'Your picks · ' + games.filter(game=>selected.has(game.id)).map(game=>game.name).join(', ') : '';
+      results.replaceChildren();
+      for (const game of matching.slice(0,visible)) {
+        const row = v11node('article',undefined,'rduSurveyRow');
+        const details = v11node('div');
+        details.append(v11node('strong',game.name),v11node('small',[game.minutes ? game.minutes + ' min' : '',game.minPlayers && game.maxPlayers ? game.minPlayers + '–' + game.maxPlayers + ' players' : ''].filter(Boolean).join(' · ')));
+        for (const [flag,label] of [['canTeach','Can teach'],...rduSurveyFlags]) {
+          if (game.people[flag]?.length) details.append(v11node('small',label + ' · ' + game.people[flag].join(', ')));
+        }
+        if (!strength(game)) details.append(v11node('small','No confirmed teacher'));
+        const pick = v11btn(selected.has(game.id) ? 'Remove pick' : 'Pick game',()=>{
+          if (selected.has(game.id)) selected.delete(game.id);
+          else selected.add(game.id);
+          draw();
+        });
+        pick.disabled = !strength(game) && !selected.has(game.id);
+        row.append(details,pick);
+        results.append(row);
+      }
+      if (!matching.length) results.append(v11node('p','No games match this filter.'));
+      more.hidden = matching.length <= visible;
+    }
+    for (const label of rduPlanFilters) choices.append(v11btn(label,()=>{filter=label;visible=rduSurveyPageSize;draw();}));
+    groupOnly.onchange = ()=>{visible=rduSurveyPageSize;draw();};
+    root.replaceChildren(v11node('h3',event.title),v11node('p',attendees.length ? 'Going · ' + attendees.map(person=>person.name + (person.guests ? ' +' + person.guests : '')).join(', ') : 'No confirmed RSVPs yet.'),choices,groupLabel,shortlist,results,more);
+    draw();
+  } catch (error) {
+    root.textContent = error.message;
+  }
+}
+
+const rduSurveyShortcut = v11btn('Game Survey',()=>rduOpenGameSurvey(),true);
+rdu143Tabs.before(rduSurveyShortcut);
+rduSurveyShortcut.classList.add('rduSurveyShortcut');
+const rduSurveyProfile = rdu143Panel('My Games');
+rduSurveyProfile.append(v11btn('Take Game Survey',()=>rduOpenGameSurvey()));
+adminSections[4].prepend(v11btn('Game Survey Priorities',()=>rduOpenGameSurvey(true)));
+
+const rduSurveyNotice = 'Take the Game Survey so we can pick games the group wants to play';
+const rduSurveyRenderNotes = v11renderNotes;
+v11renderNotes = function() {
+  rduSurveyRenderNotes();
+  for (const row of $('v11Notes').querySelectorAll('.v11notice')) {
+    if (row.querySelector('strong')?.textContent.startsWith(rduSurveyNotice)) {
+      row.append(v11btn('Take Game Survey',()=>{w9show('profile');rduOpenGameSurvey();},true));
+    }
+  }
+};
+const rduSurveyApproved = w9approved;
+w9approved = function(role) {
+  rduSurveyApproved(role);
+  const url = new URL(location.href);
+  if (url.searchParams.get('gameSurvey') === '1' && ['Admin','Officer','Member'].includes(role)) {
+    url.searchParams.delete('gameSurvey');
+    history.replaceState(null,'',url);
+    w9show('profile');
+    rduOpenGameSurvey();
+  }
+};
+
+const rduSurveyEvent = v12compactEvent;
+v12compactEvent = function(root,event,member,featured) {
+  const result = rduSurveyEvent(root,event,member,featured);
+  if (member && featured) {
+    const trigger = v11btn('Plan Our Night',()=>rduOpenNightPlan(event),true);
+    const opens = +new Date(event.start) - 7200000;
+    trigger.hidden = !Number.isFinite(opens) || Date.now() < opens;
+    if (trigger.hidden && opens > Date.now() && opens - Date.now() < 2147483647) {
+      setTimeout(()=>{trigger.hidden=false;},opens-Date.now());
+    }
+    root.querySelector('.v12featuredInfo')?.append(trigger);
+  }
+  return result;
+};
+document.head.append(v11node('style',`
+  .rduSurveyDialog{width:min(760px,calc(100% - 24px));max-height:88dvh;overflow:auto}
+  .rduSurveyDialog h2,.rduSurveyDialog h3{margin:.5rem 0}
+  .rduSurveyRows{display:grid;gap:.55rem;margin:.8rem 0}
+  .rduSurveyRow{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;padding:.7rem;border:1px solid rgba(150,150,180,.35);border-radius:.65rem}
+  .rduSurveyRow small{display:block;margin-top:.2rem}
+  .rduSurveyControls{display:flex;gap:.45rem;flex-wrap:wrap;margin:.45rem 0}
+  .rduSurveyShortcut{margin:.55rem 0 .8rem}
+  .rduPlanFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:.75rem auto;max-width:36rem}
+  .rduPlanFilters button{min-height:44px;width:100%;margin:0;text-align:center;white-space:normal}
+  @media(max-width:540px){.rduPlanFilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .rduSurveyDialog button[aria-pressed=true]{background:#2454aa;color:white;border-color:#8fb4ff}
+  .rduSurveyDialog [hidden],.v12featuredInfo button[hidden]{display:none!important}
+`));
 </script></body></html>
