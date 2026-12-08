@@ -4517,8 +4517,22 @@ function rduSurveySort(a,b) {
 
 function rduSurveyDialog(title) {
   const dialog = v11node('dialog',undefined,'v103dialog rduSurveyDialog');
-  const root = v11node('div');
-  dialog.append(v11node('h2',title),root,v11btn('Close',()=>dialog.close()));
+  dialog.setAttribute('aria-label',title);
+  const root = v11node('div',undefined,'rduSurveyBody');
+  const footer = v11node('footer',undefined,'rduSurveyFooter');
+  const heading = v11node('h2',title);
+  heading.tabIndex = -1;
+  const top = v11btn('↑ Back to top',()=>{
+    heading.focus({preventScroll:true});
+    root.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  });
+  top.classList.add('rduSurveyBackTop');
+  top.hidden = true;
+  root.addEventListener('scroll',()=>{top.hidden = root.scrollTop < 220;},{passive:true});
+  const close = v11btn('Close',()=>dialog.close());
+  close.classList.add('rduSurveyClose');
+  footer.append(close,top);
+  dialog.append(heading,root,footer);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   document.body.append(dialog);
   dialog.showModal();
@@ -4527,7 +4541,8 @@ function rduSurveyDialog(title) {
 
 async function rduOpenGameSurvey(manage = false) {
   const root = rduSurveyDialog(manage ? 'Game Survey Priorities' : 'Game Survey');
-  const close = root.nextElementSibling;
+  const footer = root.nextElementSibling;
+  const close = footer.querySelector('.rduSurveyClose');
   root.textContent = 'Loading games…';
   const api = (operation, fields) => w9api('rduGameSurvey',{operation,...fields});
   try {
@@ -4547,8 +4562,8 @@ async function rduOpenGameSurvey(manage = false) {
     const controls = v11node('div',undefined,'rduSurveyControls');
     const more = v11btn('Show more games',()=>{visible += rduSurveyPageSize; draw();});
     async function save(next, exit) {
-      for (const button of root.querySelectorAll('button')) button.disabled = true;
-      close.disabled = true;
+      const enabled = [...root.closest('dialog').querySelectorAll('button:not(:disabled)')];
+      for (const button of enabled) button.disabled = true;
       try {
         await api(manage ? 'prioritize' : 'save',{changes:[...changes.values()],step:next});
         changes.clear();
@@ -4562,8 +4577,10 @@ async function rduOpenGameSurvey(manage = false) {
       } catch (error) {
         message.textContent = error.message;
       } finally {
-        close.disabled = false;
-        if (root.isConnected) draw();
+        if (root.isConnected) {
+          for (const button of enabled) button.disabled = false;
+          draw();
+        }
       }
     }
     function draw() {
@@ -4614,7 +4631,8 @@ async function rduOpenGameSurvey(manage = false) {
     root.closest('dialog').addEventListener('cancel',event=>{
       if (close.disabled || (changes.size && !confirm('Close without saving these changes?'))) event.preventDefault();
     });
-    root.replaceChildren(title,search,controls,message,rows,more);
+    root.replaceChildren(title,search,rows,more);
+    footer.prepend(message,controls);
     if (manage) {
       const refresh = v11btn('Refresh BGG rankings',async()=>{
         refresh.disabled = true;
@@ -4767,12 +4785,20 @@ v12compactEvent = function(root,event,member,featured) {
   return result;
 };
 document.head.append(v11node('style',`
-  .rduSurveyDialog{width:min(760px,calc(100% - 24px));max-height:88dvh;overflow:auto}
+  .rduSurveyDialog{width:min(760px,calc(100% - 24px));max-height:88dvh;overflow:hidden}
+  .rduSurveyDialog[open]{display:flex;flex-direction:column}
+  .rduSurveyBody{min-height:0;overflow:auto;overscroll-behavior:contain}
+  .rduSurveyFooter{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;border-top:1px solid rgba(150,150,180,.35);padding-top:.45rem}
+  .rduSurveyFooter [role=status]{flex-basis:100%;margin:.15rem 0}
+  .rduSurveyFooter [role=status]:empty{display:none}
+  .rduSurveyFooter .rduSurveyControls{margin:0}
+  .rduSurveyFooter button{min-height:44px}
   .rduSurveyDialog h2,.rduSurveyDialog h3{margin:.5rem 0}
   .rduSurveyRows{display:grid;gap:.55rem;margin:.8rem 0}
   .rduSurveyRow{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;padding:.7rem;border:1px solid rgba(150,150,180,.35);border-radius:.65rem}
   .rduSurveyRow small{display:block;margin-top:.2rem}
   .rduSurveyControls{display:flex;gap:.45rem;flex-wrap:wrap;margin:.45rem 0}
+  .rduSurveyBackTop{margin-left:auto;background:#25375b;color:white;border-color:#8fb4ff}
   .rduSurveyShortcut{margin:.55rem 0 .8rem}
   .rduPlanFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:.75rem auto;max-width:36rem}
   .rduPlanFilters button{min-height:44px;width:100%;margin:0;text-align:center;white-space:normal}
