@@ -971,6 +971,26 @@ async function v10open(route,selected){
     });
     facts.append(copy,nfcStatus);
   }
+  if (['Member','Officer','Admin'].includes(role) && /^\d{1,10}$/.test(id)) {
+    const rulebooks = w9el('section');
+    const documents = w9el('div');
+    documents.setAttribute('role','status');
+    const show = w9button('Read Rulebook',async () => {
+      show.disabled=true;
+      documents.textContent='Looking up rulebooks…';
+      try {
+        const result=await w9api('rduRulebookLibrary',{operation:'game',bggID:id});
+        if (!current()) return;
+        documents.replaceChildren();
+        for (const doc of result.documents) rduRulebookLink(documents,doc);
+        if (!documents.children.length) documents.textContent='No matched rulebook is available yet.';
+      } catch (error) {
+        if (current()) documents.textContent=error.message;
+      } finally { show.disabled=false; }
+    });
+    rulebooks.append(show,documents);
+    actions.append(rulebooks);
+  }
   actions.append(status);
   columns.append(info,actions);
   root.replaceChildren(hero,columns);
@@ -4231,6 +4251,199 @@ v112scoreUI = function() {
   rduLogSelectPlayers.hidden = $('sessionMode').value === 'Team vs. Team';
   rduLogSelectPlayers.disabled = !v101session || v112current?.editable === false;
 };
+
+function rduOpenLibraryScanner(){
+  if(w9role!=='Admin')return;
+  const dialog=v11node('dialog',undefined,'v103dialog');
+  dialog.setAttribute('aria-label','Scan New Games');
+  const status=v11node('p'),results=v11node('div'),matches=v11node('div');
+  status.setAttribute('role','status');
+  const barcode=v11node('input'),title=v11node('input'),video=v11node('video');
+  barcode.inputMode='numeric';barcode.placeholder='UPC or EAN';barcode.setAttribute('aria-label','Box barcode');
+  title.type='search';title.placeholder='Game title or BGG ID';title.setAttribute('aria-label','Title or BGG ID');
+  video.hidden=true;video.playsInline=true;video.muted=true;video.style.width='100%';
+  let stream,detector,cameraTimer,reviewing=false,busy=false,ticket=0,selectedBarcode='',savedMatch;
+  function say(value){status.textContent=value;}
+  function stop(){
+    clearTimeout(cameraTimer);stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;video.hidden=true;
+  }
+  const request=(operation,fields={})=>w9api('rduScanLibrary',{operation,...fields});
+  function openGamePage(gameID){
+    dialog.close();
+    v14selectGame({bggID:gameID,gameID:''});
+  }
+  function drawGame(game,editionID=''){
+    reviewing=true;
+    const edition=v11node('select');
+    edition.setAttribute('aria-label','Box edition');
+    edition.add(new Option('Edition unspecified',''));
+    for(const item of game.editions||[])edition.add(new Option([item.name,item.year,...item.publishers].filter(Boolean).join(' · '),item.id));
+    edition.value=editionID;
+    const header=v11node('h3',game.name);
+    const kind=v11node('p',[game.type==='boardgameexpansion'?'Expansion':'Base game',game.year,...(game.publishers||[])].filter(Boolean).join(' · '));
+    matches.replaceChildren(header,kind,edition);
+    if(/^https:\/\//i.test(game.image||'')){const cover=v11node('img');cover.alt='';cover.src=game.image;cover.width=96;header.after(cover);}
+    const confirm=v11btn('Confirm and add to RDU Library',async()=>{
+      confirm.disabled=true;
+      say('Saving to RDU…');
+      try{
+        const replace=!!savedMatch&&(savedMatch.id!==game.id||savedMatch.edition!==edition.value);
+        if(replace&&!window.confirm('Replace the saved match for this barcode?')){say('Saved match kept.');return;}
+        const receipt=await request('confirm',{barcode:selectedBarcode,gameID:game.id,editionID:edition.value,replace});
+        say('Saved.');
+        const ownership=v11node('p','BGG ownership: '+receipt.ownership);
+        const link=v11node('a','Open on BoardGameGeek to mark Owned');
+        link.href='https://boardgamegeek.com/boardgame/'+receipt.gameID;
+        link.target='_blank';link.rel='noopener noreferrer';
+        const verify=v11btn('Check BGG ownership',async()=>{
+          verify.disabled=true;
+          try{
+            const current=await request('verify',{gameID:receipt.gameID});
+            ownership.textContent='BGG ownership for '+current.username+': '+(current.ownership==='owned'?'Owned confirmed':'Unverified');
+          }catch(error){ownership.textContent='BGG ownership unverified. '+error.message;}
+          finally{verify.disabled=false;}
+        });
+        results.prepend(v11node('article'));
+        results.firstChild.append(v11node('strong',game.name+' · RDU Library: '+receipt.library),ownership,link,verify,
+          v11btn('Open game page',()=>openGamePage(receipt.gameID)));
+        v112invalidate('addGame');
+        selectedBarcode='';savedMatch=null;barcode.value='';title.value='';matches.replaceChildren();reviewing=false;
+        openGamePage(receipt.gameID);
+      }catch(error){say(error.message);}
+      finally{confirm.disabled=false;}
+    });
+    matches.append(confirm);
+    if(game.owned)matches.append(v11btn('Open game page',()=>openGamePage(game.id)));
+  }
+  async function lookup(value){
+    if(busy)return;
+    busy=true;reviewing=true;barcode.value=value;
+    ++ticket;matches.replaceChildren();savedMatch=null;selectedBarcode='';
+    say('Looking up the barcode…');
+    try{
+      const result=await request('lookup',{barcode:value});
+      selectedBarcode=value;
+      if(result.known){
+        savedMatch={id:result.game.id,edition:result.editionID};
+        if(result.game.owned===true){openGamePage(result.game.id);return;}
+        drawGame(result.game,result.editionID);
+        say('Review the saved match.');
+      }else{say('No saved match. Search by title or enter a BGG ID.');title.focus();}
+    }catch(error){say(error.message);}
+    finally{busy=false;}
+  }
+  let searchTimer,lastScan='';
+  async function search(){
+    const query=title.value.trim(),mine=++ticket;
+    if(query.length<2){matches.replaceChildren();return;}
+    try{
+      if(/^\d{1,10}$/.test(query)){
+        const result=await request('detail',{gameID:query});
+        if(mine===ticket&&dialog.open)drawGame(result.game);
+        return;
+      }
+      const {items}=await request('search',{query});
+      if(mine!==ticket||!dialog.open)return;
+      matches.replaceChildren();
+      if(!items.length)matches.append(v11node('p','No matching games.'));
+      for(const game of items)matches.append(v11btn([game.name,game.year,game.type==='boardgameexpansion'?'Expansion':''].filter(Boolean).join(' · '),async()=>{
+        const selection=++ticket;
+        try{const result=await request('detail',{gameID:game.id});if(selection===ticket&&dialog.open)drawGame(result.game);}
+        catch(error){if(selection===ticket)say(error.message);}
+      }));
+    }catch(error){if(mine===ticket)say(error.message);}
+  }
+  title.addEventListener('input',()=>{++ticket;clearTimeout(searchTimer);searchTimer=setTimeout(search,350);});
+  const camera=v11btn('Start camera',async()=>{
+    if(stream||camera.disabled)return;
+    camera.disabled=true;
+    try{
+      if(!window.BarcodeDetector||!navigator.mediaDevices?.getUserMedia)throw Error('Camera scanning is unavailable on this browser. Enter the barcode manually.');
+      const formats=(await window.BarcodeDetector.getSupportedFormats()).filter(format=>['upc_a','ean_8','ean_13'].includes(format));
+      if(!formats.length)throw Error('This browser does not support UPC or EAN scanning.');
+      detector=new window.BarcodeDetector({formats});
+      const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
+      if(!dialog.open){next.getTracks().forEach(track=>track.stop());return;}
+      stream=next;video.srcObject=stream;video.hidden=false;await video.play();
+      const scan=async()=>{
+        if(!stream)return;
+        try{
+          const code=video.readyState>=2?(await detector.detect(video))[0]?.rawValue:'';
+          if(!code)lastScan='';
+          if(code&&code!==lastScan&&!reviewing&&!title.value){lastScan=code;await lookup(code);}
+        }catch(error){stop();say('Camera scanning stopped. Enter the barcode manually.');}
+        if(stream)cameraTimer=setTimeout(scan,220);
+      };
+      say('Point the camera at the box barcode.');
+      scan();
+    }catch(error){stop();say(error.name==='NotAllowedError'?'Camera permission was denied. Enter the barcode manually.':error.message);}
+    finally{camera.disabled=false;}
+  });
+  const barcodeForm=v11node('form');
+  const submit=v11node('button','Look up barcode');submit.type='submit';
+  barcodeForm.append(barcode,submit);
+  barcodeForm.onsubmit=event=>{event.preventDefault();lookup(barcode.value);};
+  dialog.append(v11node('h2','Scan New Games'),v11btn('Close',()=>dialog.close()),camera,v11btn('Stop camera',stop),video,barcodeForm,title,status,
+    matches,v11btn('Scan next / clear match',()=>{
+      ++ticket;selectedBarcode='';savedMatch=null;barcode.value='';title.value='';matches.replaceChildren();reviewing=false;
+      say('Ready for the next game.');
+    }),results);
+  dialog.addEventListener('close',()=>{++ticket;clearTimeout(searchTimer);stop();dialog.remove();},{once:true});
+  document.body.append(dialog);dialog.showModal();
+}
+adminSections[4].prepend(v11btn('Scan New Games',rduOpenLibraryScanner));
+
+
+function rduRulebookLink(root,doc) {
+  let url;
+  try { url=new URL(doc.url); } catch { return; }
+  if (url.protocol!=='https:') return;
+  const line=w9el('p');
+  const link=w9el('a',doc.label);
+  link.href=url.href;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+  line.append(link);
+  root.append(line);
+}
+const rduRulebookAdmin=v11btn('Manage Rulebooks',() => {
+  if (w9role!=='Admin') return;
+  const dialog=v11node('dialog',undefined,'v103dialog');
+  dialog.setAttribute('aria-label','Manage Rulebooks');
+  const status=v11node('p');
+  status.setAttribute('role','status');
+  const list=v11node('div');
+  const search=v11node('input');
+  search.type='search';
+  search.placeholder='Game title or BGG ID';
+  search.setAttribute('aria-label','Find a rulebook');
+  let sequence=0,timer;
+  async function load(){
+    const current=++sequence;
+    status.textContent='Loading rulebooks…';
+    try {
+      const result=await w9api('rduRulebookLibrary',{operation:'search',query:search.value});
+      if (!dialog.open || current!==sequence) return;
+      list.replaceChildren();
+      for (const doc of result.documents) {
+        const row=v11node('div',undefined,'record');
+        row.append(v11node('strong',doc.name));
+        rduRulebookLink(row,doc);
+        list.append(row);
+      }
+      status.textContent=result.total>result.documents.length
+        ? 'Showing '+result.documents.length+' of '+result.total+' files. Search to narrow the list.'
+        : result.total+' matching files.';
+    } catch(error) { if (dialog.open && current===sequence) status.textContent=error.message; }
+  }
+  search.oninput=()=>{++sequence;clearTimeout(timer);timer=setTimeout(load,250);};
+  dialog.append(v11node('h2','Manage Rulebooks'),search,v11btn('Close',()=>dialog.close()),status,list);
+  dialog.addEventListener('close',()=>{clearTimeout(timer);dialog.remove();},{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  load();
+});
+adminSections[4].prepend(rduRulebookAdmin);
 
 const rduPlayerAidRole = () => ['Member','Officer','Admin'].includes(w9role) && !!auth.currentUser;
 let rduPlayerAidDialog;
