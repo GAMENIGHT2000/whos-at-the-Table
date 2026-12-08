@@ -1,0 +1,50 @@
+.player-aid {
+  color: #f3eefc;
+  background: #20182e;
+  border: 1px solid #8061aa;
+  border-radius: 1rem;
+  box-sizing: border-box;
+  max-height: 90dvh;
+  width: min(48rem, calc(100% - 1rem));
+  padding: clamp(.75rem, 3vw, 1.5rem);
+  box-shadow: 0 .7rem 3rem #0009;
+}
+.player-aid::backdrop { background: #100a18db; }
+.player-aid h2 { margin: 0 0 .65rem; }
+.player-aid button, .player-aid input, .player-aid select {
+  box-sizing: border-box;
+  font: inherit;
+  border: 1px solid #917bb0;
+  border-radius: .5rem;
+  min-height: 2.75rem;
+  padding: .45rem .65rem;
+  color: inherit;
+  background: #38274e;
+}
+.player-aid button { cursor: pointer; margin: .2rem .3rem .2rem 0; }
+.player-aid button:disabled { opacity: .55; cursor: default; }
+.player-aid button[aria-pressed=true] { box-shadow: inset 0 0 0 2px #c6a1ff; background: #55377d; }
+.player-aid :focus-visible { outline: 3px solid #f8cc77; outline-offset: 2px; }
+.player-aid [aria-invalid=true] { border: 2px solid #ff969f; }
+.aid-controls, .aid-grid { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .5rem; }
+.aid-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.player-aid label { display: block; margin: .4rem 0; }
+.player-aid label input { margin-left: .5rem; max-width: 8rem; }
+.player-aid .aid-counter, .player-aid .aid-time {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(3rem, 14vw, 7rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  margin: .6rem 0;
+}
+.player-aid .aid-counter, .player-aid .aid-passed[aria-pressed=true] { background: #831d37; }
+.player-aid .aid-counter.complete, .player-aid .aid-active { background: #256043; }
+.aid-sheet-scroll { overflow: auto; max-height: 49dvh; margin: .7rem 0; }
+.aid-sheet-scroll table { min-width: 100%; border-spacing: 0; }
+.aid-sheet-scroll th, .aid-sheet-scroll td { padding: .2rem; text-align: center; }
+.aid-sheet-scroll input { width: 6rem; }
+.aid-sheet-scroll thead { position: sticky; top: 0; background: #20182e; z-index: 1; }
+.aid-score-total { display: block; color: #ffd477; font-size: 1.2em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.aid-sheet-scroll tr > :first-child { position: sticky; left: 0; white-space: nowrap; background: #20182e; }

@@ -1,0 +1,525 @@
+export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, initialTool}) {
+  const prefix = 'rdu15:' + owner + ':';
+  const read = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
+    catch { return fallback; }
+  };
+  const dialog = document.createElement('dialog');
+  dialog.className = 'player-aid';
+  const heading = document.createElement('h2');
+  heading.id = 'player-aid-title';
+  dialog.setAttribute('aria-labelledby', heading.id);
+  const content = document.createElement('div');
+  const controls = document.createElement('div');
+  controls.className = 'aid-controls';
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  let tick;
+  const el = (tag, value) => {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    return node;
+  };
+  const button = (label, run, parent = content) => {
+    const node = el('button', label);
+    node.type = 'button';
+    node.onclick = run;
+    parent.append(node);
+    return node;
+  };
+  const write = (key, value) => {
+    try {
+      localStorage.setItem(prefix + key, JSON.stringify(value));
+      return true;
+    } catch {
+      status.textContent = 'Device storage is unavailable. Changes may be lost when you leave.';
+      return false;
+    }
+  };
+  const chime = () => {
+    if (read('muted', false) || !window.AudioContext) return;
+    try {
+      const audio = new AudioContext();
+      audio.resume().then(() => {
+        [523.25, 659.25, 783.99].forEach((frequency, index) => {
+          const tone = audio.createOscillator();
+          const gain = audio.createGain();
+          const start = audio.currentTime + index * .09;
+          tone.type = 'triangle';
+          tone.frequency.value = frequency;
+          gain.gain.setValueAtTime(.07, start);
+          gain.gain.exponentialRampToValueAtTime(.001, start + .16);
+          tone.connect(gain).connect(audio.destination);
+          tone.start(start);
+          tone.stop(start + .17);
+          if (index === 2) tone.onended = () => audio.close();
+        });
+      }).catch(() => audio.close());
+    } catch {}
+  };
+  const screen = title => {
+    clearInterval(tick);
+    heading.textContent = title;
+    status.textContent = '';
+    content.replaceChildren();
+    controls.replaceChildren();
+    if (title !== 'Player Aid') button('Player Aid', home, controls);
+    button('Close', () => dialog.close(), controls);
+  };
+  function home() {
+    screen('Player Aid');
+    const grid = el('div');
+    grid.className = 'aid-grid';
+    content.append(grid);
+    for (const [label, open] of [
+      ['🎲 Log a Play', log], ['🏁 Who’s First?', first], ['🧮 Score Sheets', drafts],
+      ['➕ Tracker', tracker], ['✋ I Passed!', passed], ['⏱ Turn Timer', timer]
+    ]) {
+      button(label, () => {
+        if (open === log || open === first) dialog.close();
+        open();
+      }, grid);
+    }
+    const mute = button(read('muted', false) ? 'Sound off' : 'Sound on', () => {
+      write('muted', !read('muted', false));
+      home();
+    });
+    mute.setAttribute('aria-pressed', String(!read('muted', false)));
+  }
+  async function pick(next) {
+    screen('Select players in seating order');
+    const panel = el('div');
+    content.append(panel);
+    panel.textContent = 'Loading players…';
+    try {
+      const players = [...new Map((await roster()).map(player => [player.id, player])).values()];
+      if (!panel.isConnected) return;
+      panel.textContent = '';
+      const search = el('input');
+      search.type = 'search';
+      search.placeholder = 'Search players';
+      search.setAttribute('aria-label', 'Search players');
+      const selected = [];
+      const order = el('ol');
+      const options = el('div');
+      options.className = 'aid-grid';
+      panel.append(search, order, options);
+      const done = button('Done', () => next([...selected]), panel);
+      const render = () => {
+        done.disabled = !selected.length;
+        order.replaceChildren();
+        options.replaceChildren();
+        selected.forEach((player, index) => {
+          const item = el('li', player.name + ' ');
+          if (index) button('Move up', () => {
+            [selected[index - 1], selected[index]] = [selected[index], selected[index - 1]];
+            render();
+          }, item).setAttribute('aria-label', 'Move ' + player.name + ' up');
+          order.append(item);
+        });
+        for (const player of players.filter(player => player.name.toLowerCase().includes(search.value.trim().toLowerCase()))) {
+          const index = selected.indexOf(player);
+          button(index >= 0 ? (index + 1) + '. ' + player.name : player.name, () => {
+            if (index < 0) selected.push(player);
+            else selected.splice(index, 1);
+            render();
+          }, options).setAttribute('aria-pressed', String(index >= 0));
+        }
+      };
+      search.oninput = render;
+      render();
+    } catch (error) { panel.textContent = error.message; }
+  }
+  function tracker() {
+    screen('Tracker');
+    const state = read('tracker', {mode:'up', count:0, start:7, previous:null});
+    for (const [mode, label] of [['up','Count Up'],['down','Count Down']]) {
+      const tab = button(label, () => {
+        if (mode === state.mode) return;
+        write('tracker', {...state, mode, count:mode === 'up' ? 0 : state.start, previous:null});
+        tracker();
+      });
+      tab.setAttribute('aria-pressed', String(state.mode === mode));
+    }
+    if (state.mode === 'down') {
+      const label = el('label', 'Start number');
+      const input = el('input');
+      input.type = 'number';
+      input.min = '1';
+      input.value = state.start;
+      label.append(input);
+      content.append(label);
+      button('Set start', () => {
+        const start = input.valueAsNumber;
+        if (!Number.isSafeInteger(start) || start < 1) {
+          status.textContent = 'Enter a positive whole number.';
+          return;
+        }
+        write('tracker', {...state, start, count:start, previous:null});
+        tracker();
+      });
+    }
+    const counter = button(state.count, () => {
+      const count = state.count + (state.mode === 'up' ? 1 : -1);
+      if (count < 0 || !Number.isSafeInteger(count)) return;
+      if (state.mode === 'down' && count === 0) chime();
+      write('tracker', {...state, count, previous:state.count});
+      tracker();
+      content.querySelector('.aid-counter').focus();
+    });
+    counter.className = 'aid-counter';
+    counter.classList.toggle('complete', state.mode === 'down' && !state.count);
+    counter.setAttribute('aria-label', String(state.count) + (state.mode === 'up' ? ', count up' : ', count down'));
+    button('Undo', () => {
+      write('tracker', {...state, count:state.previous, previous:null});
+      tracker();
+    }).disabled = state.previous === null;
+    button('Reset', () => {
+      write('tracker', {...state, count:state.mode === 'up' ? 0 : state.start, previous:state.count});
+      tracker();
+    });
+  }
+  function passed() {
+    screen('I Passed!');
+    const state = read('passing', null);
+    const start = players => {
+      write('passing', {players, order:[], history:[]});
+      passed();
+    };
+    if (!state) return button('Select players', () => pick(start));
+    const active = state.players.length - state.order.length;
+    content.append(el('p', active ? active + ' active · Round ' + (state.history.length + 1) : 'Round complete'));
+    const grid = el('div');
+    grid.className = 'aid-grid';
+    content.append(grid);
+    for (const player of state.players) {
+      const index = state.order.findIndex(pass => pass.id === player.id);
+      const toggle = button(player.name + (index < 0 ? ' · Active' : ' · Passed ' + (index + 1)), () => {
+        if (index < 0) state.order.push({id:player.id, at:Date.now()});
+        else state.order.splice(index, 1);
+        write('passing', state);
+        passed();
+      }, grid);
+      toggle.className = index < 0 ? 'aid-active' : 'aid-passed';
+      toggle.setAttribute('aria-pressed', String(index >= 0));
+    }
+    button('Next Round', () => {
+      state.history.push(state.order);
+      state.order = [];
+      write('passing', state);
+      passed();
+    }).disabled = !!active;
+    button('History', () => {
+      screen('Passing order');
+      const list = el('ol');
+      for (const round of state.history) {
+        list.append(el('li', round.map(pass => state.players.find(player => player.id === pass.id)?.name).join(' → ')));
+      }
+      content.append(list);
+      button('Current round', passed);
+    }).disabled = !state.history.length;
+    button('New session', () => pick(start));
+  }
+  function timer() {
+    screen('Turn Timer');
+    const state = read('timer', {duration:60, remaining:60000, end:0});
+    const output = el('output');
+    output.className = 'aid-time';
+    content.append(output);
+    const input = el('input');
+    input.type = 'number';
+    input.min = '1';
+    input.max = '86400';
+    input.value = state.duration;
+    const label = el('label', 'Seconds');
+    label.append(input);
+    content.append(label);
+    const remaining = () => state.end ? Math.max(0, state.end - Date.now()) : state.remaining;
+    const draw = () => {
+      const seconds = Math.ceil(remaining() / 1000);
+      output.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      if (!seconds && state.end) {
+        const saved = read('timer', state);
+        const completed = saved.end === state.end;
+        state.end = 0;
+        state.remaining = 0;
+        if (completed) {
+          write('timer', state);
+          chime();
+        }
+        timer();
+      }
+    };
+    const reset = running => {
+      const duration = input.valueAsNumber;
+      if (!Number.isSafeInteger(duration) || duration < 1 || duration > 86400) {
+        status.textContent = 'Enter 1 to 86,400 seconds.';
+        return;
+      }
+      write('timer', {duration, remaining:duration * 1000, end:running ? Date.now() + duration * 1000 : 0});
+      timer();
+    };
+    button(state.end ? 'Pause' : state.remaining === state.duration * 1000 ? 'Start' : 'Resume', () => {
+      if (!state.end && (input.valueAsNumber !== state.duration || !state.remaining)) return reset(true);
+      const left = remaining();
+      write('timer', {...state, remaining:left, end:state.end ? 0 : Date.now() + left});
+      timer();
+    });
+    button('Next turn', () => reset(true));
+    button('Reset', () => reset(false));
+    tick = setInterval(draw, 150);
+    draw();
+  }
+  const rows = players => [{operator:'+', cells:players.map(() => '')}];
+  function drafts() {
+    screen('Score Sheets');
+    const saved = read('sheets', []);
+    for (const draft of saved.filter(item => !item.submitted)) {
+      const row = el('div');
+      row.className = 'aid-controls';
+      content.append(row);
+      button(draft.name, () => sheet(draft), row);
+      button('Delete', () => {
+        if (!confirm('Delete ' + draft.name + '?')) return;
+        write('sheets', saved.filter(item => item.id !== draft.id));
+        drafts();
+      }, row).disabled = !!draft.pending;
+    }
+    if (saved.some(item => item.submitted)) button('Logged Games', loggedGames);
+    button('New score sheet', () => pick(players => {
+      const draft = {id:crypto.randomUUID(), name:'Sheet · ' + players.map(player => player.name).join(', '), players, rows:rows(players)};
+      write('sheets', [...read('sheets', []), draft]);
+      sheet(draft);
+    }));
+  }
+  function loggedGames() {
+    screen('Logged Games');
+    for (const draft of read('sheets', []).filter(item => item.submitted && item.pending).reverse()) {
+      const entry = draft.pending;
+      button(entry.game.name + ' · ' + draft.players.map(player => player.name).join(', '),
+        () => review(draft, entry, entry.scores));
+    }
+    button('Back to Score Sheets', drafts);
+  }
+
+  let saving = false;
+  const saveSheet = draft => write('sheets', read('sheets', []).map(item => item.id === draft.id ? draft : item));
+  function review(draft, entry, scores) {
+    screen('Review scores');
+    content.append(el('h3', entry.game.name), el('p', entry.order === 'low' ? 'Lowest score wins' : 'Highest score wins'));
+    const list = el('ul');
+    const ranked = draft.players.map((player, index) => ({...player, score:scores[index]}));
+    ranked.sort((a,b) => (entry.order === 'low' ? 1 : -1) * (a.score - b.score));
+    let place = 1;
+    ranked.forEach((player, index) => {
+      if (index && player.score !== ranked[index - 1].score) place = index + 1;
+      list.append(el('li', place + '. ' + player.name + ' · ' + player.score));
+    });
+    content.append(list);
+    if (draft.submitted) {
+      content.append(el('p', savedMessage));
+      const teachers = draft.players.filter(player => entry.teachers?.includes(player.id));
+      if (teachers.length) content.append(el('p', 'Taught by ' + teachers.map(player => player.name).join(', ')));
+      button('Logged Games', loggedGames);
+      return;
+    }
+    if (!draft.pending) {
+      button('Edit sheet', () => sheet(draft));
+      button('Save Scores', () => selectTeachers(draft, entry, scores));
+    } else {
+      confirmSaveButton(draft, entry, scores, 'Retry Save');
+    }
+  }
+
+  function selectTeachers(draft, entry, scores) {
+    screen('Who taught this game?');
+    const teachers = new Set(entry.teachers || []);
+    const options = el('div');
+    options.className = 'aid-grid';
+    content.append(options);
+    for (const player of draft.players.filter(player => !player.guest)) {
+      const option = button(player.name, () => {
+        if (teachers.has(player.id)) teachers.delete(player.id);
+        else teachers.add(player.id);
+        option.setAttribute('aria-pressed', String(teachers.has(player.id)));
+      }, options);
+      option.setAttribute('aria-pressed', String(teachers.has(player.id)));
+    }
+    button('Back to review', () => review(draft, {...entry, teachers:[...teachers]}, scores));
+    confirmSaveButton(draft, entry, scores, 'Confirm & Save', () => [...teachers]);
+    confirmSaveButton(draft, entry, scores, 'Skip & Save', () => []);
+  }
+
+  function confirmSaveButton(draft, entry, scores, label, selectedTeachers = () => []) {
+    const confirmSave = button(label, async () => {
+      if (saving) return;
+      const pending = draft.pending || {...entry, scores, teachers:selectedTeachers(), requestID:draft.id};
+      if (!saveSheet({...draft, pending})) return;
+      draft.pending = pending;
+      saving = true;
+      confirmSave.disabled = true;
+      controls.querySelectorAll('button').forEach(node => { node.disabled = true; });
+      for (const node of content.querySelectorAll('button')) node.disabled = true;
+      status.textContent = 'Saving scores…';
+      try {
+        await saveResults(pending, draft.players);
+        draft.submitted = true;
+        saveSheet(draft);
+        review(draft, pending, pending.scores);
+      } catch (error) {
+        review(draft, pending, pending.scores);
+        status.textContent = error.message;
+      } finally { saving = false; }
+    });
+  }
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  async function chooseGame(draft, scores) {
+    screen('Add Game');
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = 'Search games';
+    search.setAttribute('aria-label', 'Search games');
+    const options = el('div');
+    const order = el('select');
+    order.setAttribute('aria-label', 'Winning score');
+    order.add(new Option('Highest score wins', 'high'));
+    order.add(new Option('Lowest score wins', 'low'));
+    content.append(search, order, options);
+    button('Back to sheet', () => sheet(draft));
+    options.textContent = 'Loading games…';
+    try {
+      const titles = await games();
+      if (!options.isConnected) return;
+      const render = () => {
+        const query = search.value.trim().toLowerCase();
+        options.replaceChildren();
+        const matches = titles.filter(game => game.name.toLowerCase().includes(query)).slice(0, 12);
+        for (const game of matches) button(game.name, () => review(draft, {game, order:order.value}, scores), options);
+        if (!matches.length) options.textContent = 'No matching games.';
+      };
+      search.oninput = render;
+      render();
+      search.focus();
+    } catch (error) { options.textContent = error.message; }
+  }
+  function sheet(draft) {
+    if (draft.pending) return review(draft, draft.pending, draft.pending.scores);
+    screen('Score Sheet');
+    const save = () => saveSheet(draft);
+    const name = el('input');
+    name.value = draft.name;
+    name.setAttribute('aria-label', 'Sheet name');
+    name.onchange = () => { draft.name = name.value.trim() || draft.name; save(); };
+    content.append(name);
+    const scroller = el('div');
+    scroller.className = 'aid-sheet-scroll';
+    const table = el('table');
+    const header = table.createTHead().insertRow();
+    header.append(el('th', '±'));
+    const totals = draft.players.map(player => {
+      const column = el('th');
+      column.scope = 'col';
+      const total = el('strong');
+      total.className = 'aid-score-total';
+      column.append(el('span', player.name), total);
+      header.append(column);
+      return total;
+    });
+    const body = table.createTBody();
+    scroller.append(table);
+    content.append(scroller);
+    const inputs = [];
+    const recalculate = () => {
+      status.textContent = '';
+      return draft.players.map((_, col) => {
+        let result = null;
+        let valid = true;
+        for (const [index, row] of draft.rows.entries()) {
+          const raw = row.cells[col].trim();
+          const cell = inputs[index][col];
+          cell.removeAttribute('aria-invalid');
+          if (!raw) continue;
+          const value = Number(raw);
+          const invalid = !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) || !Number.isFinite(value)
+            || (result !== null && row.operator === '÷' && value === 0);
+          if (invalid) {
+            cell.setAttribute('aria-invalid', 'true');
+            valid = false;
+            continue;
+          }
+          if (result === null) result = value;
+          else if (row.operator === '+') result += value;
+          else if (row.operator === '−') result -= value;
+          else if (row.operator === '×') result *= value;
+          else result /= value;
+          if (!Number.isFinite(result)) {
+            cell.setAttribute('aria-invalid', 'true');
+            valid = false;
+          }
+        }
+        totals[col].textContent = valid ? (result === null ? '—' : String(Number(result.toPrecision(14)))) : '—';
+        if (!valid) status.textContent = 'Check highlighted numbers. Division by zero is unavailable.';
+        return valid && result !== null ? Number(result.toPrecision(14)) : null;
+      });
+    };
+    const add = () => {
+      draft.rows.push(rows(draft.players)[0]);
+      appendRow(draft.rows.length - 1);
+      save();
+    };
+    function appendRow(index) {
+      const row = draft.rows[index];
+      const line = body.insertRow();
+      const operator = el('select');
+      operator.setAttribute('aria-label', 'Operator for row ' + (index + 1));
+      for (const symbol of ['+', '−', '×', '÷']) operator.add(new Option(symbol, symbol));
+      operator.value = row.operator;
+      operator.onchange = () => { row.operator = operator.value; recalculate(); save(); };
+      const actions = line.insertCell();
+      actions.append(operator);
+      const remove = button('×', () => {
+        draft.rows.splice(index, 1);
+        if (!draft.rows.length) draft.rows = rows(draft.players);
+        save();
+        sheet(draft);
+      }, actions);
+      remove.setAttribute('aria-label', 'Delete row ' + (index + 1));
+      inputs.push(row.cells.map((value, col) => {
+        const input = el('input');
+        input.inputMode = 'decimal';
+        input.enterKeyHint = 'next';
+        input.value = value;
+        input.setAttribute('aria-label', draft.players[col].name + ', row ' + (index + 1));
+        input.oninput = () => { row.cells[col] = input.value; recalculate(); save(); };
+        input.onkeydown = event => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          if (inputs[index][col + 1]) return inputs[index][col + 1].focus();
+          if (!inputs[index + 1]) add();
+          inputs[index + 1][0].focus();
+        };
+        line.insertCell().append(input);
+        return input;
+      }));
+    }
+    draft.rows.forEach((_, index) => appendRow(index));
+    recalculate();
+    button('Add Row', () => { add(); inputs.at(-1)[0].focus(); });
+    if (games && saveResults) button('Add Game', () => {
+      const scores = recalculate();
+      if (scores.some(score => score === null)) {
+        if (!status.textContent) status.textContent = 'Enter a score for every player before adding a game.';
+        return;
+      }
+      chooseGame(draft, scores);
+    });
+    button('Saved sheets', drafts);
+  }
+  dialog.append(heading, controls, content, status);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => { clearInterval(tick); dialog.remove(); }, {once:true});
+  if (initialTool === 'tracker') tracker();
+  else home();
+  dialog.showModal();
+  return dialog;
+}
