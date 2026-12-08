@@ -4690,12 +4690,15 @@ async function rduOpenNightPlan(event) {
   const root = rduSurveyDialog('Plan Our Night');
   root.textContent = 'Loading attendance and preferences…';
   try {
-    const {games,attendees} = await w9api('rduGameSurvey',{operation:'plan',eventId:event.id});
+    const {games,attendees,canChoose,chosenGameId} = await w9api('rduGameSurvey',{operation:'plan',eventId:event.id});
+    let chosen = chosenGameId;
+    let saving = false;
     const groupSize = attendees.reduce((sum,person)=>sum+1+person.guests,0);
     const choices = v11node('div',undefined,'rduPlanFilters');
     const results = v11node('div',undefined,'rduSurveyRows');
-    const selected = new Set();
-    const shortlist = v11node('p');
+    const table = v11node('section',undefined,'rduSurveyTable');
+    const status = v11node('p');
+    status.setAttribute('role','status');
     const groupOnly = v11node('input');
     groupOnly.type = 'checkbox';
     const groupLabel = v11node('label');
@@ -4710,7 +4713,36 @@ async function rduOpenNightPlan(event) {
       const matching = games.filter(game => rduPlanMatches(game,filter) && (!groupOnly.checked ||
         (game.minPlayers > 0 && game.minPlayers <= groupSize && game.maxPlayers >= groupSize)))
         .sort((a,b)=>strength(b)-strength(a) || support(b)-support(a) || rduSurveySort(a,b));
-      shortlist.textContent = selected.size ? 'Your picks · ' + games.filter(game=>selected.has(game.id)).map(game=>game.name).join(', ') : '';
+      table.replaceChildren();
+      const gameAtTable = games.find(game=>game.id===chosen);
+      if (gameAtTable) {
+        const bgg = /^\d+$/.test(gameAtTable.bggId) ? gameAtTable.bggId : '';
+        const gamePage = bgg ? v11node('a',undefined,'rduTableGameLink') : v11btn(gameAtTable.name,()=>{
+          root.closest('dialog').close();
+          w9show('library');
+          v10open({gameID:gameAtTable.id},{gameID:gameAtTable.id,name:gameAtTable.name,image:gameAtTable.image});
+        });
+        if (bgg) {
+          gamePage.href = v14gameURL({bggID:bgg});
+          if (gameAtTable.image) {
+            const image = v11node('img');
+            image.src = gameAtTable.image;
+            image.alt = '';
+            gamePage.append(image);
+          }
+          gamePage.append(v11node('strong',gameAtTable.name));
+        }
+        const photo = v11btn('Add table photo',async()=>{
+          root.closest('dialog').close();
+          await v102openGallery(event.id);
+          if (w9page !== 'gallery') return;
+          v112albumMode('upload');
+          if ($('photoEvent').value === event.id) $('photoCaption').value = gameAtTable.name + ' at the table';
+          $('photoFiles').focus();
+        });
+        table.append(v11node('h3','Game on the table'),gamePage,photo);
+      }
+      table.hidden = !gameAtTable;
       results.replaceChildren();
       for (const game of matching.slice(0,visible)) {
         const row = v11node('article',undefined,'rduSurveyRow');
@@ -4720,12 +4752,23 @@ async function rduOpenNightPlan(event) {
           if (game.people[flag]?.length) details.append(v11node('small',label + ' · ' + game.people[flag].join(', ')));
         }
         if (!strength(game)) details.append(v11node('small','No confirmed teacher'));
-        const pick = v11btn(selected.has(game.id) ? 'Remove pick' : 'Pick game',()=>{
-          if (selected.has(game.id)) selected.delete(game.id);
-          else selected.add(game.id);
+        const pick = v11btn(game.id === chosen ? 'On the table' : 'Put on the table',async()=>{
+          saving = true;
+          status.textContent = 'Saving the table choice…';
           draw();
+          try {
+            const result = await w9api('rduGameSurvey',{operation:'chooseGame',eventId:event.id,gameId:game.id,expectedGameId:chosen});
+            chosen = result.chosenGameId;
+            status.textContent = game.name + ' is on the table.';
+            table.scrollIntoView({block:'nearest'});
+          } catch (error) {
+            status.textContent = error.message;
+          } finally {
+            saving = false;
+            draw();
+          }
         });
-        pick.disabled = !strength(game) && !selected.has(game.id);
+        pick.disabled = !canChoose || !strength(game) || saving || game.id === chosen;
         row.append(details,pick);
         results.append(row);
       }
@@ -4734,7 +4777,7 @@ async function rduOpenNightPlan(event) {
     }
     for (const label of rduPlanFilters) choices.append(v11btn(label,()=>{filter=label;visible=rduSurveyPageSize;draw();}));
     groupOnly.onchange = ()=>{visible=rduSurveyPageSize;draw();};
-    root.replaceChildren(v11node('h3',event.title),v11node('p',attendees.length ? 'Going · ' + attendees.map(person=>person.name + (person.guests ? ' +' + person.guests : '')).join(', ') : 'No confirmed RSVPs yet.'),choices,groupLabel,shortlist,results,more);
+    root.replaceChildren(v11node('h3',event.title),v11node('p',attendees.length ? 'Going · ' + attendees.map(person=>person.name + (person.guests ? ' +' + person.guests : '')).join(', ') : 'No confirmed RSVPs yet.'),table,status,choices,groupLabel,results,more);
     draw();
   } catch (error) {
     root.textContent = error.message;
@@ -4798,6 +4841,10 @@ document.head.append(v11node('style',`
   .rduSurveyRow{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;padding:.7rem;border:1px solid rgba(150,150,180,.35);border-radius:.65rem}
   .rduSurveyRow small{display:block;margin-top:.2rem}
   .rduSurveyControls{display:flex;gap:.45rem;flex-wrap:wrap;margin:.45rem 0}
+  .rduSurveyBackTop{margin-left:auto;background:#25375b;color:white;border-color:#8fb4ff}
+  .rduSurveyTable{padding:.75rem;border:1px solid #8fb4ff;border-radius:.75rem;margin:.65rem 0}
+  .rduTableGameLink{display:flex;align-items:center;gap:.8rem;margin:.4rem 0 .65rem}
+  .rduTableGameLink img{width:64px;height:64px;object-fit:contain;border-radius:.4rem}
   .rduSurveyBackTop{margin-left:auto;background:#25375b;color:white;border-color:#8fb4ff}
   .rduSurveyShortcut{margin:.55rem 0 .8rem}
   .rduPlanFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:.75rem auto;max-width:36rem}
