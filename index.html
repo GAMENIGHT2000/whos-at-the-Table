@@ -91,10 +91,10 @@ const status = $("status");
 let syncVersion = 0;
 let members = [], adminRequest = 0, adminBusy = false;
 function clearAdmin(){adminRequest++;adminBusy=false;members=[];$("memberList").replaceChildren();$("adminStatus").textContent="";$("refreshMembers").disabled=false;}
-const rduReadPreview=new URLSearchParams(location.search).get('cloud-reads')==='preview';
+const rduCloudReadsEnabled=new URLSearchParams(location.search).get('cloud-reads')!=='legacy';
 const rduCoreActions=new Set(['publicHome','login','listGroupLibrary']);
 async function rduCoreFetch(url,options){
-  if(rduReadPreview){
+  if(rduCloudReadsEnabled){
     const payload=JSON.parse(options.body);
     if(rduCoreActions.has(payload.action)&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))){
       try{
