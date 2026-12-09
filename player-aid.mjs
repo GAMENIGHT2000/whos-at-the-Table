@@ -368,8 +368,10 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
       try {
         await saveResults(pending, draft.players);
         draft.submitted = true;
-        saveSheet(draft);
-        review(draft, pending, pending.scores);
+        if (saveSheet(draft)) {
+          drafts();
+          status.textContent = savedMessage || 'Game results saved.';
+        }
       } catch (error) {
         review(draft, pending, pending.scores);
         status.textContent = error.message;
