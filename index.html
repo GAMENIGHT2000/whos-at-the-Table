@@ -3534,7 +3534,29 @@ function rdu143OpenGameArt(){
       }
     }catch(error){status.textContent=error.message;}
   };
-  dialog.append(v11node('h2','Game Cover Artwork'),rduSuggestionLabel('Find a game',search),v11btn('Search',run),status,list,v11btn('Close',()=>dialog.close()));
+  const bulkPermission=v11node('input'),bulkStatus=v11node('p');
+  bulkPermission.type='checkbox';
+  bulkStatus.setAttribute('role','status');
+  const bulk=v11btn('Import Missing BGG Covers',async()=>{
+    bulk.disabled=true;
+    let after=0,saved=0,unavailable=0;
+    bulkStatus.textContent='Importing approved BGG covers...';
+    try{
+      for(;;){
+        const batch=await w9api('rdu143GameArt',{operation:'importMissing',after,authorized:bulkPermission.checked});
+        saved+=batch.saved; unavailable+=batch.unavailable;
+        bulkStatus.textContent=saved+' covers saved. '+unavailable+' games had no BGG cover.'+(batch.done?' Import complete.':' Importing...');
+        if(batch.done||!dialog.isConnected)break;
+        after=batch.after;
+        await new Promise(resolve=>setTimeout(resolve,1250));
+      }
+      if(dialog.isConnected)await run();
+    }catch(error){bulkStatus.textContent=saved+' covers saved. '+error.message;}
+    finally{bulk.disabled=!bulkPermission.checked;}
+  },true);
+  bulk.disabled=true;
+  bulkPermission.onchange=()=>{bulk.disabled=!bulkPermission.checked;};
+  dialog.append(v11node('h2','Game Cover Artwork'),rduSuggestionLabel('Find a game',search),v11btn('Search',run),rduSuggestionLabel('I have permission to display these BoardGameGeek covers',bulkPermission),bulk,bulkStatus,status,list,v11btn('Close',()=>dialog.close()));
   dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();run();
 }
 adminTiles.append(v11btn('Default Achievement Artwork',rdu143OpenArtworkManager),v11btn('Game Cover Artwork',rdu143OpenGameArt));
