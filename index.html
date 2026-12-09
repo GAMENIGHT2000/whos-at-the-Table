@@ -92,7 +92,7 @@ let syncVersion = 0;
 let members = [], adminRequest = 0, adminBusy = false;
 function clearAdmin(){adminRequest++;adminBusy=false;members=[];$("memberList").replaceChildren();$("adminStatus").textContent="";$("refreshMembers").disabled=false;}
 const rduCloudReadsEnabled=new URLSearchParams(location.search).get('cloud-reads')!=='legacy';
-const rduCoreActions=new Set(['publicHome','login','listGroupLibrary']);
+const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12']);
 async function rduCoreFetch(url,options){
   if(rduCloudReadsEnabled){
     const payload=JSON.parse(options.body);
@@ -1039,7 +1039,7 @@ const rduMeepleOptions = new Map(Object.values(rduMeepleGroups).flat());
 let rdu143MeepleAccessState=null;
 function v11meeple(color=V11_COLORS[0]){if(rduMeepleOptions.has(color))return './meeples/'+color+'.webp';return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="#203049"/><path fill="${V11_COLORS.includes(color)?color:V11_COLORS[0]}" d="M40 12C33 12 28 17 28 24Q28 29 31 32L17 39Q12 42 16 49Q19 53 24 50L30 46L23 63Q21 68 27 68H34Q37 68 40 58L42 62Q44 68 47 68H54Q60 68 57 62L50 46L56 50Q61 53 64 48Q68 42 62 39L49 32Q52 29 52 24C52 17 47 12 40 12Z"/></svg>`);}
 function v11img(p){const im=v11node('img');im.className='v11avatar';im.alt='';im.src=p.avatar||v11meeple(p.color);im.onerror=()=>{im.onerror=null;im.src=v11meeple(p.color);};return im;}
-async function v11publicApi(action,fields={}){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...fields})});const j=await r.json();if(!j.success)throw Error(j.error||'Unavailable');return j;}
+async function v11publicApi(action,fields={}){const r=await rduCoreFetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...fields})});const j=await r.json();if(!j.success)throw Error(j.error||'Unavailable');return j;}
 async function v11asset(id,member=false){if(!id)return '';const key=(member?auth.currentUser?.uid:'public')+'|'+id;if(!v11assetCache.has(key)){const p=(member?w9api('assetV11',{assetID:id}):v11publicApi('publicAssetV11',{assetID:id})).then(r=>r.data).catch(e=>{v11assetCache.delete(key);throw e;});v11assetCache.set(key,p);}return v11assetCache.get(key);}
 function v11picture(id,member,cls='v11eventPhoto'){const im=v11node('img',undefined,cls);im.hidden=true;im.alt='Event or website artwork';if(id)v11asset(id,member).then(src=>{if(im.isConnected){im.src=src;im.hidden=false;}}).catch(()=>{});return im;}
 const v11brand=v11node('img',undefined,'v11logo');v11brand.src='rdu-meeple-icon-192.png';v11brand.alt='';v103header.querySelector('strong').prepend(v11brand);const v11banner=v11node('img',undefined,'v11banner');v11banner.hidden=true;v103header.after(v11banner);const v11intro=v11node('p');v11intro.id='v11PublicIntro';v11intro.textContent='Established in 2006, we welcome tabletop gamers across the Raleigh and Smithfield area. Join us at Game Theory or one of our game nights, meet new friends, and explore the world of board games. Register for the community or join our Discord.';document.querySelector('.hero').append(v11intro,v11btn('Join / Sign in',()=>{$('login').hidden=false;$('login').scrollIntoView({behavior:'smooth'});},true));
