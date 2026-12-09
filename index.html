@@ -92,18 +92,31 @@ let syncVersion = 0;
 let members = [], adminRequest = 0, adminBusy = false;
 function clearAdmin(){adminRequest++;adminBusy=false;members=[];$("memberList").replaceChildren();$("adminStatus").textContent="";$("refreshMembers").disabled=false;}
 const rduCloudReadsEnabled=new URLSearchParams(location.search).get('cloud-reads')!=='legacy';
+const rduEventHubPreview=new URLSearchParams(location.search).get('event-hub')==='preview';
 const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
   if(rduCloudReadsEnabled){
     const payload=JSON.parse(options.body);
-    if(rduCoreActions.has(payload.action)&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))&&
+    if((rduCoreActions.has(payload.action)||(rduEventHubPreview&&payload.action==='hubV11'))&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))&&
       !(payload.action==='saveSeatV11'&&payload.mood!==undefined)){
       try{
         const cloud=await fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
           ...options,signal:AbortSignal.timeout(5500)
         });
         if(cloud.status===401)return cloud;
-        if(cloud.ok&&!(await cloud.clone().json()).fallback)return cloud;
+        if(cloud.ok&&!(await cloud.clone().json()).fallback){
+          if(rduEventHubPreview&&payload.action==='hubV11'&&!document.getElementById('rduEventHubPreview')){
+            const result=await cloud.clone().json();
+            if(result.success){
+              const badge=document.createElement('p');
+              badge.id='rduEventHubPreview';
+              badge.textContent='Private preview: member event details loaded from Cloud Run.';
+              badge.setAttribute('role','status');
+              document.body.prepend(badge);
+            }
+          }
+          return cloud;
+        }
       }catch(error){
         console.warn('Game Night read service unavailable',error.name);
       }
