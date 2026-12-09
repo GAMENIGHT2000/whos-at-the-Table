@@ -92,11 +92,12 @@ let syncVersion = 0;
 let members = [], adminRequest = 0, adminBusy = false;
 function clearAdmin(){adminRequest++;adminBusy=false;members=[];$("memberList").replaceChildren();$("adminStatus").textContent="";$("refreshMembers").disabled=false;}
 const rduCloudReadsEnabled=new URLSearchParams(location.search).get('cloud-reads')!=='legacy';
-const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12']);
+const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
   if(rduCloudReadsEnabled){
     const payload=JSON.parse(options.body);
-    if(rduCoreActions.has(payload.action)&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))){
+    if(rduCoreActions.has(payload.action)&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))&&
+      !(payload.action==='saveSeatV11'&&payload.mood!==undefined)){
       try{
         const cloud=await fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
           ...options,signal:AbortSignal.timeout(5500)
@@ -109,6 +110,36 @@ async function rduCoreFetch(url,options){
     }
   }
   return fetch(url,options);
+}
+function rduOpenRsvpPreview(){
+  const panel=document.createElement('section');
+  panel.setAttribute('aria-label','RSVP test preview');
+  const title=document.createElement('h2');
+  title.textContent='RSVP Test Event';
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  panel.append(title,status);
+  async function run(operation,response){
+    try{
+      const idToken=await auth.currentUser.getIdToken();
+      const request=await fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
+        method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body:JSON.stringify({action:'rsvpPreview',operation,response,idToken})
+      });
+      const result=await request.json();
+      if(!result.success)throw Error(result.error);
+      status.textContent=(result.checkedIn?'Checked in':({Yes:'Going',Maybe:'Maybe',No:'Not going'}[result.response]||'No RSVP'))+
+        ' · '+result.announcements+' announcements';
+    }catch(error){status.textContent=error.message;}
+  }
+  for(const [label,response] of [['Going','Yes'],['Maybe','Maybe'],['Not going','No'],['Check in','Here'],['Clear RSVP','']]){
+    const button=document.createElement('button');
+    button.type='button';button.textContent=label;
+    button.onclick=async()=>{button.disabled=true;try{await run('save',response);}finally{button.disabled=false;}};
+    panel.append(button);
+  }
+  document.querySelector('main header').after(panel);
+  run('read');
 }
 async function adminApi(action, fields, user){
   const idToken=await user.getIdToken();
@@ -183,6 +214,8 @@ async function syncMembership(user, name = {}) {
       $("memberStatus").textContent = "Membership status: Approved";
       $("dashboard").hidden = false;
       w9approved(result.role);
+      if(result.role==='Admin'&&new URLSearchParams(location.search).get('rsvp-preview')==='test'&&
+        !document.querySelector('main > section[aria-label="RSVP test preview"]'))rduOpenRsvpPreview();
       if(result.role==="Admin")rdu143ReviewMembership();
       // Load pages on demand.
       if(result.role === "Admin") { $("memberStatus").textContent = "Membership status: Approved | President"; }
