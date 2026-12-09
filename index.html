@@ -1120,14 +1120,30 @@ function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('
 async function v11refresh(force=false){if(!w9role||!auth.currentUser)return;if(v11fetching&&!force)return v11fetching;const gen=++v11generation,epoch=w9epoch;
 const fallbackPage=w9page,publicTarget=fallbackPage==='home'?v11HomeEvent:fallbackPage==='events'?$('eventsList'):null;
 let memberEventsReady=false;
-const publicFallback=publicTarget&&!v11hub?rduPublicEvents().then(result=>{
+const publicFallback=publicTarget&&!v11hub?(async()=>{
+  let result,memberList=false;
+  if(rduCloudReadsEnabled){
+    try{
+      const idToken=await auth.currentUser.getIdToken();
+      if(epoch!==w9epoch)return false;
+      const response=await fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
+        method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body:JSON.stringify({action:'memberEventList',idToken}),signal:AbortSignal.timeout(5500)
+      });
+      const data=await response.json();
+      if(response.ok&&data.success&&Array.isArray(data.events)){result=data;memberList=true;}
+    }catch{}
+  }
+  result??=await rduPublicEvents();
   if(memberEventsReady||epoch!==w9epoch||gen!==v11generation||w9page!==fallbackPage)return false;
   v12carousel(publicTarget,result.events,false);
-  return true;
-}).catch(()=>false):Promise.resolve(false);
+  return memberList?'member':'public';
+})().catch(()=>false):Promise.resolve(false);
 const promise=(async()=>{try{const h=await w9api('hubV11',{compact:w9page!=='directory'&&w9page!=='arrivals',homeTable:w9page==='home',detailEvent:w9page==='eventdetail'?v12selectedEvent:''}),e={events:Array.isArray(h.eventList)?h.eventList:(await (force?v104oldApi('events'):w9api('events'))).events};if(gen!==v11generation||epoch!==w9epoch)return;memberEventsReady=true;v11hub=h;v11eventList=e.events;v11bell.textContent='🔔'+(h.unread?' '+h.unread:'');v11bell.hidden=false;v11apply(h.settings);v11moodRender();if(w9page==='home')v11renderHome();if(w9page==='events')v11renderEvents($('eventsList'),e.events,true);if(w9page==='notifications')v11renderNotes();if(w9page==='arrivals')v11arrivals();if(w9page==='directory')v11directoryExtras();if(w9page==='profile')v11profileExtra();}catch(err){const showedPublic=await publicFallback;
 if(epoch===w9epoch&&gen===v11generation&&w9page===fallbackPage){
-  if(showedPublic)$('pageNotice').textContent='Showing public events. Member event tools are temporarily unavailable.';
+  if(showedPublic)$('pageNotice').textContent=showedPublic==='member'?
+    'Events are available. RSVPs, check-in, and full event details are temporarily unavailable.':
+    'Showing public events. Member event tools are temporarily unavailable.';
   else if(!v11hub){v11HomeEvent.textContent='Event tools unavailable: '+err.message;$('pageNotice').textContent=err.message;}
 }}})();v11fetching=promise;try{await promise;}finally{if(v11fetching===promise)v11fetching=null;}}
 const v11oldPublic=w9public;w9public=async function(){await v11oldPublic();try{const r=await v11publicApi('publicV11');v11pub={...v11pub,...r};if(!w9role)v11apply(r.settings);if(v11pub.events)v11renderEvents($('publicEventList'),v11pub.events,false);}catch(e){/* V10.4 backend remains usable until upgraded */}};
