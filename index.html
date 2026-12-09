@@ -3962,7 +3962,27 @@ async function rdu143PushManager(){
   }catch(error){status.textContent=error.message;}
 }
 adminTiles.append(v11btn('Push Notifications',rdu143PushManager));
-adminTiles.append(v103tile(['','✦','RDU Quest'],()=>{if(w9role==='Admin')location.assign('https://rdu-quest.onrender.com/?player=owner');}));
+adminTiles.append(v103tile(['','✦','RDU Quest'],async()=>{
+  const user=auth.currentUser;
+  if(w9role!=='Admin'||!user)return;
+  try{
+    const token=await user.getIdToken();
+    if(auth.currentUser!==user||w9role!=='Admin')return;
+    const form=document.createElement('form');
+    form.method='POST';
+    form.action='https://rdu-quest.onrender.com/game-night-launch';
+    form.hidden=true;
+    const credential=document.createElement('input');
+    credential.type='hidden';
+    credential.name='idToken';
+    credential.value=token;
+    form.append(credential);
+    document.body.append(form);
+    form.submit();
+  }catch{
+    window.alert('Could not open Quest. Refresh Game Night and try again.');
+  }
+}));
 
 const rdu143EventDraft=v11node('details');
 rdu143EventDraft.open=true;
