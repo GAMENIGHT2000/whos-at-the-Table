@@ -91,10 +91,29 @@ const status = $("status");
 let syncVersion = 0;
 let members = [], adminRequest = 0, adminBusy = false;
 function clearAdmin(){adminRequest++;adminBusy=false;members=[];$("memberList").replaceChildren();$("adminStatus").textContent="";$("refreshMembers").disabled=false;}
+const rduReadPreview=new URLSearchParams(location.search).get('cloud-reads')==='preview';
+const rduCoreActions=new Set(['publicHome','login','listGroupLibrary']);
+async function rduCoreFetch(url,options){
+  if(rduReadPreview){
+    const payload=JSON.parse(options.body);
+    if(rduCoreActions.has(payload.action)&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))){
+      try{
+        const cloud=await fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
+          ...options,signal:AbortSignal.timeout(5500)
+        });
+        if(cloud.status===401)return cloud;
+        if(cloud.ok&&!(await cloud.clone().json()).fallback)return cloud;
+      }catch(error){
+        console.warn('Game Night read service unavailable',error.name);
+      }
+    }
+  }
+  return fetch(url,options);
+}
 async function adminApi(action, fields, user){
   const idToken=await user.getIdToken();
   if(auth.currentUser?.uid!==user.uid) throw new Error("Account changed.");
-  const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},redirect:"follow",body:JSON.stringify({action,idToken,...fields})});
+  const response=await rduCoreFetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},redirect:"follow",body:JSON.stringify({action,idToken,...fields})});
   if(!response.ok) throw new Error("Database connection failed.");
   const result=await response.json();
   if(!result.success) throw new Error(result.error||"Administrator request failed.");
@@ -152,7 +171,7 @@ async function syncMembership(user, name = {}) {
     await user.reload();
     if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
     const idToken = await user.getIdToken();
-    const response = await fetch(API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},redirect:"follow",body:JSON.stringify({action:"login",idToken,...name})});
+    const response = await rduCoreFetch(API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},redirect:"follow",body:JSON.stringify({action:"login",idToken,...name})});
     if(!response.ok) throw new Error("Database connection failed.");
     const result = await response.json();
     if(version !== syncVersion || auth.currentUser?.uid !== user.uid) return;
@@ -252,7 +271,7 @@ for(const [page,icon,label] of w9tiles){const b=w9el('button',undefined,'tile');
 $('libraryLog').onclick=()=>w9show('log');$('homeNav').onclick=()=>w9show('home');$('adminLink').onclick=()=>w9show('admin');
 function w9discord(root,url){root.replaceChildren();if(/^https:\/\/(discord\.gg\/|discord\.com\/invite\/)[A-Za-z0-9_-]+\/?$/.test(url||'')){const a=w9el('a','Join Our Discord','v102discordButton');a.href=url;a.target='_blank';a.rel='noopener noreferrer';root.append(a);}else root.textContent='The administrator has not configured a Discord invite yet.';}
 function w9renderEvents(root,events,member){root.replaceChildren();events.forEach((e,i)=>{const c=w9el('article',undefined,'eventCard'+(i===0?' featured':''));if(i===0)c.append(w9el('small','NEXT EVENT'));c.append(w9el('h3',e.title),w9el('p',new Date(e.start).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'full',timeStyle:'short'})+' ET'+(e.end?' – '+new Date(e.end).toLocaleTimeString('en-US',{timeZone:'America/New_York',timeStyle:'short'}):'')),w9el('p',e.location||''));if(e.description)c.append(w9el('p',e.description));if(member){c.append(w9el('small','RSVP: '+(e.response||'Not answered')));for(const response of ['Yes','Maybe','No'])c.append(w9button(response,()=>w9run(async()=>{await w9api('rsvp',{eventID:e.id,response});const r=await w9api('events');w9renderEvents(root,r.events,true);})));}root.append(c);});if(!events.length)w9empty(root,'No upcoming events have been posted.');}
-async function w9public(){try{const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'publicHome'})});const r=await res.json();if(!r.success)throw Error();w9renderEvents($('publicEventList'),r.events,false);w9discord($('publicDiscordLink'),r.discord);}catch(e){w9empty($('publicEventList'),'Events currently unavailable.');}}
+async function w9public(){try{const res=await rduCoreFetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'publicHome'})});const r=await res.json();if(!r.success)throw Error();w9renderEvents($('publicEventList'),r.events,false);w9discord($('publicDiscordLink'),r.discord);}catch(e){w9empty($('publicEventList'),'Events currently unavailable.');}}
 async function w9privacy(){const r=await w9api('getExtendedProfile'),p=r.profile;$('phone').value=p.phone;$('myTitle').value=p.title||'';$('privacyOptions').replaceChildren();w9fields.forEach((k,i)=>{if(['collection','stats','displayName','avatar'].includes(k))return;const l=w9el('label',undefined,'toggle'),input=w9el('input');input.type='checkbox';input.dataset.field=k;input.checked=k==='displayName'?p.visibility[k]!==false:p.visibility[k]!==false;l.append(input,document.createTextNode(w9labels[i]+' visible to members'));$('privacyOptions').append(l);});}
 $('privacyForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{const visibility=Object.fromEntries([...$('privacyOptions').querySelectorAll('input')].map(x=>[x.dataset.field,x.checked]));await w9api('saveExtendedProfile',{phone:$('phone').value,visibility});$('pageNotice').textContent='Privacy settings saved.';});};
 $('importBGG').onclick=()=>w9run(async()=>{const r=await w9api('importBGG');$('pageNotice').textContent=r.queued?'BGG is preparing the collection. Wait a minute and click Import again.':`${r.added} games added, ${r.markedOwned} marked owned. ${r.total} games processed.`;if(!r.queued){loadGames();loadLibrary();}});
