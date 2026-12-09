@@ -97,7 +97,7 @@ const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary
 async function rduCoreFetch(url,options){
   if(rduCloudReadsEnabled){
     const payload=JSON.parse(options.body);
-    if((rduCoreActions.has(payload.action)||(rduEventHubPreview&&payload.action==='hubV11'))&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))&&
+    if((rduCoreActions.has(payload.action)||payload.action==='hubV11')&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))&&
       !(payload.action==='saveSeatV11'&&payload.mood!==undefined)){
       try{
         const cloud=await fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
