@@ -1700,7 +1700,7 @@ v112scoreUI=function(){
   rduDrawTeamSetup();
 };
 rduMode.onchange=v112scoreUI;
-v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}if(r.pending)void rduPlaySubmittedVictorySong(sid,rduResultRequest(sid));v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
+v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
 function rduStandingsLabel(kind,start){
   const year=start.slice(0,4);
@@ -3291,11 +3291,11 @@ function rduEditVictorySong(){
     current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
   }).catch(error=>{status.textContent=error.message;});
 }
-async function rduPlaySubmittedVictorySong(sessionID,requestID){
+async function rduPlaySubmittedVictorySong(sessionID,requestID,feedback){
   try{
     const {song,gameID,outcome}=await w9api('victorySongs',{operation:'submissionOffer',sessionID,requestID});
     const file=gameID?await import('./victory-game-audio.mjs').then(({gameAudio})=>gameAudio(gameID,outcome)).catch(()=>null):null;
-    if(!song&&!file)return;
+    if(!song&&!file){feedback.textContent='No Victory Song is available for this result.';return;}
     const {dialog,status}=rduVictoryDialog('Victory Song');
     status.textContent='Submitted for President approval.';
     let audio,url;
@@ -3322,7 +3322,9 @@ async function rduPlaySubmittedVictorySong(sessionID,requestID){
     stop.disabled=true;
     dialog.append(v11node('p',file?file.name:song.title+' — '+song.artist),play,stop);
     dialog.showModal();
-  }catch(error){$('pageNotice').textContent='Game result saved. '+error.message;}
+    feedback.textContent='Victory Song selected.';
+    play.click();
+  }catch(error){feedback.textContent='Victory Song unavailable. '+error.message;}
 }
 const rdu143Requests=v11node('section');
 const rdu143RequestDetails=v11details('Name and title changes');
@@ -4764,6 +4766,7 @@ v112form.onsubmit = function(event) {
       feedback.textContent='Another action is still running. Try again in a moment.';
       return;
     }
+    const requestID=rduResultRequest(session.id);
     edit.disabled=submit.disabled=true;
     feedback.textContent='Submitting results…';
     try {
@@ -4779,6 +4782,19 @@ v112form.onsubmit = function(event) {
       feedback.textContent=notice||'Results submitted.';
       edit.textContent='Done';
       submit.hidden=true;
+      if(notice==='Submitted for President approval.'){
+        const musicStatus=v11node('p');
+        musicStatus.setAttribute('role','status');
+        const playSong=v11btn('Play Victory Song',async()=>{
+          playSong.disabled=true;
+          musicStatus.textContent='Finding the winner’s Victory Song…';
+          try{await rduPlaySubmittedVictorySong(session.id,requestID,musicStatus);}
+          finally{playSong.disabled=false;}
+        });
+        dialog.insertBefore(playSong,edit);
+        dialog.insertBefore(musicStatus,edit);
+        playSong.click();
+      }
     } catch(error) {
       feedback.textContent=error.message;
       submit.disabled=false;
