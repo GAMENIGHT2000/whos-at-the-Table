@@ -1225,7 +1225,7 @@ function v11renderEvent(root,e,d,member,featured=false){const c=v11node('article
 const v11oldRender=w9renderEvents;w9renderEvents=function(root,events,member){if(member){v11eventList=events;if(!v11hub){root.replaceChildren(v11node('p','Loading event tools…'));return;}v11renderEvents(root,events,true);}else{v11pub.events=events;v11renderEvents(root,events,false);}};
 function v11renderEvents(root,events,member){root.replaceChildren();for(const [i,e] of events.entries()){const d=member?v11hub?.events.find(x=>x.id===e.id):{photo:v11pub.photos?.[e.id]};v11renderEvent(root,e,d,member,i===0);}if(!events.length)root.append(v11node('p','No upcoming events have been posted.'));}
 function v11renderHome(){if(!v11hub||w9page!=='home')return;v11moodRender();const e=v11eventList[0];v11HomeEvent.replaceChildren();if(e)v11renderEvent(v11HomeEvent,e,v11hub.events.find(x=>x.id===e.id),true,true);else v11HomeEvent.append(v11node('p','No upcoming events have been posted.'));}
-function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('Mark all read',()=>v11write('saveReadV11',{},v11renderNotes)));for(const n of v11hub?.notifications||[]){const row=v11node('div',undefined,'v11notice'+(!n.read&&!rduReadAlertIds.has(n.id)?' unread':''));row.append(v11node('strong',n.message),v11node('p',new Date(n.date).toLocaleString()));if(w9role==='Admin'&&n.kind==='playReview'&&n.id.startsWith('play-review:'))void rduAddAlertApproval(row,n.id.slice('play-review:'.length));root.append(row);}if(!v11hub?.notifications.length)root.append(v11node('p','No notifications yet.'));}
+function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('Mark all read',rduMarkAlertsRead));for(const n of v11hub?.notifications||[]){const row=v11node('div',undefined,'v11notice'+(!n.read&&!rduReadAlertIds.has(n.id)?' unread':''));row.append(v11node('strong',n.message),v11node('p',new Date(n.date).toLocaleString()));if(w9role==='Admin'&&n.kind==='playReview'&&n.id.startsWith('play-review:'))void rduAddAlertApproval(row,n.id.slice('play-review:'.length));root.append(row);}if(!v11hub?.notifications.length)root.append(v11node('p','No notifications yet.'));}
 async function v11refresh(force=false){if(!w9role||!auth.currentUser)return;if(v11fetching&&!force)return v11fetching;const gen=++v11generation,epoch=w9epoch;
 const fallbackPage=w9page,publicTarget=fallbackPage==='home'?v11HomeEvent:fallbackPage==='events'?$('eventsList'):null;
 let memberEventsReady=false;
@@ -5575,40 +5575,181 @@ document.head.append(w9el('style',`
 .rduRulesActions button{min-height:44px}
 `));
 
-let rduMarkingAlerts = false;
-const rduAlertsPreviousReset = w9reset;
-w9reset = function() {
-  rduReadAlertIds.clear();
-  rduMarkingAlerts = false;
-  return rduAlertsPreviousReset();
-};
-const rduAlertsPreviousRender = v11renderNotes;
-v11renderNotes = function() {
-  if (w9page === 'notifications' && !rduMarkingAlerts) {
-    const unread = v11hub?.notifications?.filter(alert=>!alert.read && !rduReadAlertIds.has(alert.id)) || [];
-    if (unread.length) {
-      const epoch = w9epoch;
-      const ids = unread.map(alert=>alert.id);
-      ids.forEach(id=>rduReadAlertIds.add(id));
-      rduMarkingAlerts = true;
-      v13bellRender();
-      w9api('saveReadV11').then(()=>{
-        if (epoch !== w9epoch) return;
-        for (const alert of v11hub?.notifications || []) {
-          if (rduReadAlertIds.has(alert.id)) alert.read = true;
-        }
-        v13bellRender();
-      }).catch(error=>{
-        if (epoch !== w9epoch) return;
-        ids.forEach(id=>rduReadAlertIds.delete(id));
-        v13bellRender();
-        $('pageNotice').textContent = 'Could not mark alerts as read. ' + error.message;
-      }).finally(()=>{
-        if (epoch === w9epoch) rduMarkingAlerts = false;
-      });
-    }
+/* President Dashboard, alerts, and general chat on Home. */
+const rduAdminOrder = [
+  ['Manage Members','👥'], ['Manage Attendance','✓'], ['Game Log Manager','▤'], ['Song Requests','♫'],
+  ['Control Room','◈'], ['Expected Arrivals','◷'], ['Manage Events','▦'],
+  ['Website Settings','⚙'], ['Manage Achievements','★'], ['Game Library','▥'],
+  ['Leaderboard artwork','🏆'], ['Test Player','♟'], ['Feature Requests and Suggestions','💬'],
+  ['Game Champions','🏅'], ['Game Songs','♫'], ['Default Achievement Artwork','★'],
+  ['Game Cover Artwork','▧'], ['Push Notifications','🔔']
+];
+const rduAdminIcons = new Map(rduAdminOrder);
+const rduAdminTiles = [...adminTiles.children];
+const rduAdminLabel = tile => (tile.querySelector(':scope > div')?.textContent || tile.textContent).trim();
+for (const tile of rduAdminTiles) {
+  const label = rduAdminLabel(tile);
+  if (label === 'RDU Quest Preview') {
+    tile.remove();
+    continue;
   }
-  rduAlertsPreviousRender();
+  const icon = tile.querySelector(':scope > span') || w9el('span');
+  icon.textContent = rduAdminIcons.get(label) || icon.textContent || '⚙';
+  icon.setAttribute('aria-hidden','true');
+  if (!icon.parentElement) tile.replaceChildren(icon,w9el('div',label));
+  tile.classList.add('tile');
+}
+const rduAdminRank = new Map(rduAdminOrder.map(([label],i)=>[label,i]));
+for (const tile of [...adminTiles.children].sort((a,b)=>
+  (rduAdminRank.get(rduAdminLabel(a)) ?? (rduAdminLabel(a)==='RDU Quest'?1000:100)) -
+  (rduAdminRank.get(rduAdminLabel(b)) ?? (rduAdminLabel(b)==='RDU Quest'?1000:100)))) adminTiles.append(tile);
+
+let rduAlertOwner = '';
+function rduLoadReadAlerts() {
+  const owner = auth.currentUser?.uid || '';
+  if (owner === rduAlertOwner) return;
+  rduAlertOwner = owner;
+  rduReadAlertIds.clear();
+  try {
+    for (const id of JSON.parse(localStorage.getItem('rduReadAlerts:'+owner) || '[]')) rduReadAlertIds.add(id);
+  } catch {}
+}
+const rduBellBeforeReadStorage = v13bellRender;
+v13bellRender = function() {
+  rduLoadReadAlerts();
+  rduBellBeforeReadStorage();
 };
+async function rduMarkAlertsRead() {
+  rduLoadReadAlerts();
+  const owner = rduAlertOwner;
+  if (!owner) return;
+  for (const alert of v11hub?.notifications || []) rduReadAlertIds.add(alert.id);
+  try { localStorage.setItem('rduReadAlerts:'+owner,JSON.stringify([...rduReadAlertIds])); }
+  catch (error) { console.warn('Could not store read alerts in this browser.',error); }
+  v11renderNotes();
+  v13bellRender();
+  try { await w9api('saveReadV11'); }
+  catch {
+    if (auth.currentUser?.uid===owner && w9page==='notifications')
+      $('pageNotice').textContent='Alerts are marked read on this device. Sync is temporarily unavailable.';
+  }
+}
+
+const rduHomeChat = w9el('section');
+rduHomeChat.id='rduHomeChat';
+rduHomeChat.hidden=true;
+rduHomeChat.innerHTML='<h2>General Chat</h2><div class="rduHomeHistory" tabindex="0" role="region" aria-label="General Chat history"><button type="button" class="secondary" hidden>Load older messages</button><div role="log" aria-label="General Chat messages"></div></div><p role="status"></p><form><textarea aria-label="Message" placeholder="Write a message…" required maxlength="2000" rows="1"></textarea><button type="submit">Send</button></form>';
+v11HomeEvent.after(rduHomeChat);
+const rduHistory=rduHomeChat.querySelector('.rduHomeHistory');
+const rduOlder=rduHistory.querySelector('button');
+const rduMessages=rduHistory.querySelector('[role="log"]');
+const rduChatStatus=rduHomeChat.querySelector('[role="status"]');
+const rduChatForm=rduHomeChat.querySelector('form');
+const rduChatInput=rduChatForm.querySelector('textarea');
+const rduChatSend=rduChatForm.querySelector('button');
+let rduHistoryCursor='',rduHistorySignature='',rduHistoryBusy=false,rduChatRequest=null;
+function rduChatBubble(message) {
+  const bubble=w9el('article');
+  if (message.id===rduChatRequest?.id || (message.memberID || message.idOfMember) && (message.memberID || message.idOfMember)===v11hub?.me || message.canDelete && w9role!=='Admin') bubble.className='rduChatOwn';
+  const header=w9el('small',(message.name||'Member')+' · '+new Date(message.created).toLocaleString());
+  bubble.append(header,w9el('p',message.text || (message.picture?'Photo attachment':'')));
+  if (message.picture) {
+    const image=w9el('img');
+    image.alt='Photo attachment';
+    image.loading='lazy';
+    bubble.append(image);
+    w9api('chatPictureV103',{room:'general',messageID:message.id}).then(result=>{image.src=result.data;}).catch(()=>image.remove());
+  }
+  return bubble;
+}
+async function rduReadHomeChat(before='',forceBottom=false) {
+  if (!w9role || w9page!=='home' || rduHistoryBusy) return;
+  const epoch=w9epoch;
+  rduHistoryBusy=true;
+  rduOlder.disabled=true;
+  try {
+    const result=await w9api('chatReadV102',{room:'general',before});
+    if (epoch!==w9epoch || w9page!=='home') return;
+    const messages=result.messages || [];
+    const signature=JSON.stringify(messages);
+    const firstLoad=!rduHistorySignature;
+    if (before) {
+      const oldHeight=rduHistory.scrollHeight;
+      rduMessages.prepend(...messages.map(rduChatBubble));
+      rduHistory.scrollTop+=rduHistory.scrollHeight-oldHeight;
+    } else if (firstLoad || (signature!==rduHistorySignature && (forceBottom || rduHistory.scrollHeight-rduHistory.scrollTop-rduHistory.clientHeight<45))) {
+      rduMessages.replaceChildren(...messages.map(rduChatBubble));
+      if (!messages.length) rduMessages.append(w9el('p','Start the conversation.'));
+      rduHistorySignature=signature;
+      rduHistory.scrollTop=rduHistory.scrollHeight;
+    } else {
+      rduChatStatus.textContent='';
+      return;
+    }
+    rduHistoryCursor=result.hasOlder ? messages[0]?.id || '' : '';
+    rduOlder.hidden=!rduHistoryCursor;
+    rduChatStatus.textContent='';
+  } catch {
+    if (epoch===w9epoch) rduChatStatus.textContent='Chat history is temporarily unavailable.';
+  } finally {
+    rduHistoryBusy=false;
+    rduOlder.disabled=false;
+  }
+}
+rduOlder.onclick=()=>rduReadHomeChat(rduHistoryCursor);
+rduChatForm.onsubmit=async event=>{
+  event.preventDefault();
+  const text=rduChatInput.value.trim();
+  if (!text || !w9role || rduChatSend.disabled) return;
+  const epoch=w9epoch;
+  if (rduChatRequest?.text!==text) rduChatRequest={text,id:v102id()};
+  rduChatSend.disabled=true;
+  try {
+    await w9api('chatSendV102',{room:'general',text,requestID:rduChatRequest.id});
+    if (epoch!==w9epoch) return;
+    if (rduChatInput.value.trim()===text) rduChatInput.value='';
+    rduHistory.scrollTop=rduHistory.scrollHeight;
+    await rduReadHomeChat('',true);
+    rduChatRequest=null;
+  } catch {
+    if (epoch===w9epoch) rduChatStatus.textContent='Message could not be sent. Tap Send to retry.';
+  } finally { rduChatSend.disabled=false; }
+};
+const rduBeforeHomeChatShow=w9show;
+w9show=function(page) {
+  const result=rduBeforeHomeChatShow(page);
+  if (w9role && w9page==='home') {
+    rduHomeChat.hidden=false;
+    void rduReadHomeChat();
+  }
+  return result;
+};
+const rduBeforeHomeChatReset=w9reset;
+w9reset=function() {
+  rduHomeChat.hidden=true;
+  rduMessages.replaceChildren();
+  rduChatInput.value='';
+  rduChatStatus.textContent='';
+  rduOlder.hidden=true;
+  rduHistorySignature=rduHistoryCursor=rduAlertOwner='';
+  rduReadAlertIds.clear();
+  rduChatRequest=null;
+  return rduBeforeHomeChatReset();
+};
+setInterval(()=>{if(!document.hidden && !rduChatSend.disabled) void rduReadHomeChat();},30000);
+document.head.append(w9el('style',`
+#rduHomeChat{max-width:920px;margin:12px auto 20px;padding:14px;border:1px solid var(--line,#65528a);border-radius:14px}
+#rduHomeChat h2{margin:0 0 10px}
+#rduHomeChat .rduHomeHistory{max-height:340px;min-height:95px;overflow:auto;overscroll-behavior:contain;padding:6px}
+#rduHomeChat [role=log]{display:grid;gap:8px}
+#rduHomeChat article{justify-self:start;max-width:88%;padding:8px 12px;background:var(--surface,#38304d);border:1px solid var(--line,#65528a);border-radius:14px}
+#rduHomeChat article.rduChatOwn{justify-self:end;background:var(--surface,#38304d);border-color:var(--primary,#b592ff)}
+#rduHomeChat article p{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#rduHomeChat article img{display:block;max-width:100%;max-height:220px}
+#rduHomeChat form{display:flex;align-items:end;gap:8px;margin-top:8px}
+#rduHomeChat textarea{min-width:0;flex:1;margin:0;resize:vertical;min-height:44px}
+#rduHomeChat form button{min-height:44px}
+#rduHomeChat [role=status]:empty{display:none}
+`));
 
 </script></body></html>
