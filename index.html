@@ -2425,7 +2425,7 @@ function rduSongRequestDialog(president){
     await draw();
   })().catch(error=>{status.textContent=error.message;});
 }
-adminTiles.append(v11btn('Control Room',async()=>{if(w9role!=='Admin')return;const {openControlRoom}=await import('./control-room.mjs');if(w9role==='Admin')openControlRoom(auth.currentUser.uid);}));
+adminTiles.append(v11btn('Control Room',async()=>{if(w9role!=='Admin')return;const {openControlRoom}=await import('./control-room.mjs?v=local-command');if(w9role==='Admin')openControlRoom(auth.currentUser.uid);}));
 adminTiles.append(v11btn('Song Requests',()=>{if(w9role==='Admin')rduSongRequestDialog(true);}));
 v111support=async function(){
   await rduPriorSupport();

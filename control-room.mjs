@@ -63,31 +63,32 @@ export function openControlRoom(owner) {
     if(!controls.length)list.append(element('p','Add an Alexa command or routine to get started.'));
     for(const control of controls){
       const row=element('div');
-      row.append(button(control.label,event=>send(control,event.currentTarget)),
+      row.append(button(control.label,()=>send(control)),
         button('Edit '+control.label,()=>edit(control)),
         button('Remove '+control.label,()=>save(controls.filter(item=>item.id!==control.id))));
       list.append(row);
     }
   }
-  async function send(control,target) {
-    if(!pairing.value.trim()){
+  function send(control) {
+    const code=pairing.value.trim();
+    if(!code){
       status.textContent='Connect Home Assistant on this PC, then enter the pairing code.';
       return;
     }
-    target.disabled=true;
-    status.textContent='Sending '+control.label+'…';
-    try {
-      const response=await fetch('http://127.0.0.1:4486/study',{
-        method:'POST',headers:{'Content-Type':'application/json','X-Study-Pairing':pairing.value.trim()},
-        body:JSON.stringify({kind:control.kind,value:control.value}),signal:AbortSignal.timeout(15000)
-      });
-      const result=await response.json();
-      if(!response.ok||!result.success)throw Error(result.error||'Command failed.');
-      try { sessionStorage.setItem(key+':pairing',pairing.value.trim()); } catch {}
-      status.textContent=control.label+' command sent.';
-    }catch(error){
-      status.textContent=error instanceof TypeError?'The local Control Room is unavailable. Check Home Assistant or allow local network access if prompted.':error.message;
-    }finally{target.disabled=false;}
+    try { sessionStorage.setItem(key+':pairing',code); } catch {}
+    const form=element('form');
+    form.method='post';
+    form.action='http://127.0.0.1:4487/run';
+    form.target='_blank';
+    form.rel='noopener';
+    form.hidden=true;
+    for(const [name,value] of Object.entries({pairing:code,kind:control.kind,value:control.value})){
+      form.append(Object.assign(element('input'),{type:'hidden',name,value}));
+    }
+    document.body.append(form);
+    form.submit();
+    form.remove();
+    status.textContent='The local command tab shows whether Home Assistant accepted the command.';
   }
   dialog.append(close,element('h2','Control Room'),list,button('Add Control',()=>edit()),editor,setup,pairingLabel,status);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
