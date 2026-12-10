@@ -1685,7 +1685,7 @@ v112scoreUI=function(){
   rduDrawTeamSetup();
 };
 rduMode.onchange=v112scoreUI;
-v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;w9run(async()=>{await rduFlushDraft();const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm();$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
+v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{await rduFlushDraft();const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
 function rduStandingsLabel(kind,start){
   const year=start.slice(0,4);
@@ -4447,8 +4447,8 @@ missingForm.append(missingTitle,v11btn('Log this game',async()=>{
   if($('playGame').value&&!missingTitle.value)rduOpenLogSession();
 }));
 $('playGame').after(rduMissingGame,missingForm);
-function rduResetLogForm(){
-  rduReviewPlayDialog?.close();
+function rduResetLogForm({keepReview=false}={}){
+  if(!keepReview)rduReviewPlayDialog?.close();
   rduOpenRequest=null;
   rduRetiredDraft=null;
   v112clear();
@@ -4717,13 +4717,42 @@ v112form.onsubmit = function(event) {
       results.append(v11node('li',player + (result ? ' · ' + result : '')));
     }
   }
+  const feedback=v11node('p');
+  feedback.setAttribute('role','status');
   const edit = v11btn('Edit',() => dialog.close());
-  const submit = v11btn('Confirm & Submit',() => {
-    dialog.close();
-    if (v101session !== session.id || auth.currentUser?.uid !== owner) return;
-    rduCommitReviewedPlay.call(v112form,event);
+  const submit = v11btn('Confirm & Submit',async () => {
+    if (v101session !== session.id || auth.currentUser?.uid !== owner) {
+      feedback.textContent='The session changed. Reopen Review Results to submit the current session.';
+      return;
+    }
+    if (w9busy) {
+      feedback.textContent='Another action is still running. Try again in a moment.';
+      return;
+    }
+    edit.disabled=submit.disabled=true;
+    feedback.textContent='Submitting results…';
+    try {
+      const save=rduCommitReviewedPlay.call(v112form,event);
+      if(!save)throw Error('This session is no longer editable. Reopen the session to check its status.');
+      await save;
+      const notice=$('pageNotice').textContent;
+      if (v101session===session.id) {
+        feedback.textContent=notice==='Ready.'?'Results were not submitted. Check the form and try again.':notice;
+        submit.disabled=false;
+        return;
+      }
+      feedback.textContent=notice||'Results submitted.';
+      edit.textContent='Done';
+      submit.hidden=true;
+    } catch(error) {
+      feedback.textContent=error.message;
+      submit.disabled=false;
+    } finally {
+      edit.disabled=false;
+    }
   },true);
-  dialog.append(edit,submit);
+  dialog.append(feedback,edit,submit);
+  dialog.addEventListener('cancel',ev=>{if(edit.disabled)ev.preventDefault();});
   dialog.addEventListener('close',() => dialog.remove(),{once:true});
   document.body.append(dialog);
   dialog.showModal();
