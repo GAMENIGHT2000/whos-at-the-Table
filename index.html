@@ -2295,6 +2295,11 @@ if(/^[A-Za-z0-9_-]{43}$/.test(rduSongReturn.get('state')??'')&&
   sessionStorage.setItem('rdu-song-return',JSON.stringify({state:rduSongReturn.get('state'),code:rduSongReturn.get('code')}));
   history.replaceState(null,'',location.pathname);
 }
+const rduBeforeSongReturn=w9approved;
+w9approved=function(role){
+  rduBeforeSongReturn(role);
+  if(role==='Admin'&&sessionStorage.getItem('rdu-song-return'))rduSongRequestDialog(true);
+};
 function rduSongRequestDialog(president){
   const dialog=v11node('dialog',undefined,'v102dialog');
   const heading=v11node('h2',president?'Song Requests':'Request a Song');
@@ -2341,15 +2346,18 @@ function rduSongRequestDialog(president){
     const connect=v11node('form'),client=v11node('input'),secret=v11node('input');
     client.required=secret.required=true;secret.type='password';client.autocomplete=secret.autocomplete='off';
     connect.append(rduSuggestionLabel('Spotify Client ID',client),rduSuggestionLabel('Spotify Client Secret',secret),v11node('button','Connect Spotify'));
-    connect.onsubmit=async event=>{
-      event.preventDefault();
+    const start=async (id,value)=>{
       try{
-        const result=await w9api('songRequests',{operation:'connect',client:client.value.trim(),secret:secret.value.trim()});
+        const result=await w9api('songRequests',{operation:'connect',client:id,secret:value});
         secret.value='';
         location.assign(result.url);
       }catch(error){status.textContent=error.message;}
     };
-    setup.append(v11node('summary','Spotify connection'),connect);
+    connect.onsubmit=event=>{
+      event.preventDefault();
+      start(client.value.trim(),secret.value.trim());
+    };
+    setup.append(v11node('summary','Spotify connection'),v11btn('Continue Spotify setup',()=>start('','')),connect);
     dialog.append(setup);
   }
   const draw=async()=>{
