@@ -107,7 +107,7 @@ async function rduCoreFetch(url,options){
   const cloudSessionActions = ['playersV101','leaderV101','deleteUnrecordedLog','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
   if (rduCloudReadsEnabled && (cloudSessionActions.includes(request.action) || request.action === 'listLogsV13' ||
       request.action === 'rduChampions' && ['counts','active'].includes(request.operation) ||
-      request.action === 'playReviewV101' && ['list','deny','delete'].includes(request.operation))) {
+      request.action === 'playReviewV101' && w9role!=='Officer' && ['list','deny','delete'].includes(request.operation))) {
     return fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
       ...options, signal:options.signal || AbortSignal.timeout(10000)
     });
@@ -204,7 +204,7 @@ function renderMembers(){
       for(const [target,label] of [["Approved",m.status==="Suspended"?"Reactivate":"Approve"],["Rejected",m.status==='Pending'?'Decline application':'Reject'],["Suspended","Suspend"],["Pending","Return to pending"]]){
         if(target===m.status)continue;
         const button=document.createElement("button");button.textContent=label;button.className=target==="Approved"?"":"secondary";button.disabled=adminBusy;button.onclick=()=>changeMember(m,target);actions.append(button);
-      }const role=document.createElement("select");for(const v of ["Member","Officer","Pleb"])role.add(new Option(v==='Member'?'Game Night Member':v,v));role.value=m.role;role.onchange=()=>w9run(async()=>{await w9api("adminSetRole",{memberID:m.memberID,role:role.value});await loadMembers();});card.append(role,actions);
+      }const role=document.createElement("select");for(const v of ["Member","SignedMember","Officer","Pleb"])role.add(new Option(v==='Member'?'Game Night Member':v==='SignedMember'?'Signed Member':v,v));role.value=m.role;role.onchange=()=>w9run(async()=>{await w9api("adminSetRole",{memberID:m.memberID,role:role.value});await loadMembers();});card.append(role,actions);
     }else{const note=document.createElement("small");note.textContent="Protected president account";card.append(note);}
     const t=w9el("input");t.value=m.title||"";t.placeholder="Custom title";card.append(t,w9button("Save title",()=>w9run(async()=>{await w9api("titleV101",{memberID:m.memberID,title:t.value});await loadMembers();})));root.append(card);
   }
@@ -500,7 +500,7 @@ $('adminEventLoad').onclick=()=>w9run(v102loadEvents);
 $('eventForm').onsubmit=e=>{e.preventDefault();w9run(async()=>{v102eventID=v102eventID||v102id();await w9api('adminSaveEvent',{id:v102eventID,template:$('eventKind').value==='Game Night'?$('eventVenue').value:'',title:$('eventTitle').value,description:$('eventDesc').value,start:$('eventStart').value,end:$('eventEnd').value,location:$('eventLocation').value,publicLocation:$('eventPublic').value,capacity:0,visibility:$('eventVisibility').value,status:$('eventState').value});$('pageNotice').textContent='✓ Event saved.';await v102loadEvents();w9public();});};
 const v102oldEvents=w9renderEvents;w9renderEvents=function(root,events,member){v102oldEvents(root,events,member);if(member)events.forEach((e,i)=>{const c=root.children[i];if(!c)return;const buttons=[...c.querySelectorAll('button')];for(const b of buttons){b.setAttribute('aria-pressed',String(b.textContent===e.response));}c.append(w9button('Event chat',()=>v102openChat('event:'+e.id)),w9button('Photos',()=>v102openGallery(e.id)));});};
 // Member management
-$('memberFilter').value='All';const memberSearch=w9el('input');memberSearch.placeholder='Search members by name, email or role';$('memberList').before(memberSearch);memberSearch.oninput=()=>renderMembers();const memberForm=w9el('form');memberForm.hidden=true;memberForm.innerHTML='<h3 id="v102memberHeading">Add member</h3><label>First name<input id="v102first" required maxlength="60"></label><label>Last initial<input id="v102last" required maxlength="1"></label><label>Display name<input id="v102name" maxlength="100"></label><label>Email (for verified account linking)<input id="v102email" type="email"></label><label>Role<select id="v102role"><option value="Pleb">Pleb</option><option value="Member">Game Night Member</option><option>Officer</option><option value="Admin">President</option></select></label><label>Status<select id="v102status"><option>Approved</option><option>Pending</option><option>Suspended</option><option>Rejected</option></select></label><label>Custom title<input id="v102title" maxlength="80"></label><label>New profile picture (optional)<input id="v102avatar" type="file" accept="image/*"></label><label><input type="checkbox" id="v102removeAvatar"> Remove profile picture</label><button>Save member</button><div id="v102linkWrap" hidden><label>Link to existing registered account<select id="v102linkTarget"></select></label><button type="button" id="v102linkButton">Link and transfer history</button></div>';const addMember=w9button('＋ Add member',()=>v102editMember());$('memberList').before(addMember,memberForm);let v102member=null,v102memberRequest='';
+$('memberFilter').value='All';const memberSearch=w9el('input');memberSearch.placeholder='Search members by name, email or role';$('memberList').before(memberSearch);memberSearch.oninput=()=>renderMembers();const memberForm=w9el('form');memberForm.hidden=true;memberForm.innerHTML='<h3 id="v102memberHeading">Add member</h3><label>First name<input id="v102first" required maxlength="60"></label><label>Last initial<input id="v102last" required maxlength="1"></label><label>Display name<input id="v102name" maxlength="100"></label><label>Email (for verified account linking)<input id="v102email" type="email"></label><label>Role<select id="v102role"><option value="Pleb">Pleb</option><option value="Member">Game Night Member</option><option value="SignedMember">Signed Member</option><option>Officer</option><option value="Admin">President</option></select></label><label>Status<select id="v102status"><option>Approved</option><option>Pending</option><option>Suspended</option><option>Rejected</option></select></label><label>Custom title<input id="v102title" maxlength="80"></label><label>New profile picture (optional)<input id="v102avatar" type="file" accept="image/*"></label><label><input type="checkbox" id="v102removeAvatar"> Remove profile picture</label><button>Save member</button><div id="v102linkWrap" hidden><label>Link to existing registered account<select id="v102linkTarget"></select></label><button type="button" id="v102linkButton">Link and transfer history</button></div>';const addMember=w9button('＋ Add member',()=>v102editMember());$('memberList').before(addMember,memberForm);let v102member=null,v102memberRequest='';
 function v102editMember(m=null){v102member=m;v102memberRequest=v102id();memberForm.reset();memberForm.hidden=false;$('v102memberHeading').textContent=m?'Edit '+m.displayName:'Add member';for(const [k,v] of Object.entries({first:m?.firstName,last:m?.lastInitial,name:m?.displayName,email:m?.email,role:m?.role||'Pleb',status:m?.status||'Approved',title:m?.title}))$('v102'+k).value=v||'';$('v102email').readOnly=!!m?.linked;$('v102role').disabled=$('v102status').disabled=m?.role==='Admin';$('v102linkWrap').hidden=!m||m.linked||m.role==='Admin';$('v102linkTarget').replaceChildren(new Option('Choose registered member',''));for(const x of members.filter(x=>x.linked&&x.role!=='Admin'))$('v102linkTarget').add(new Option(x.displayName+' · '+x.email,x.memberID));memberForm.scrollIntoView({behavior:'smooth'});}
 const v102origRender=renderMembers;renderMembers=function(){const all=members,term=memberSearch.value.toLowerCase().trim();members=all.filter(m=>[m.displayName,m.email,m.role,m.title].join(' ').toLowerCase().includes(term));v102origRender();const visible=members.filter(m=>$('memberFilter').value==='All'||m.status===$('memberFilter').value);visible.forEach((m,i)=>{const c=$('memberList').children[i];if(c)c.append(w9button('Edit member',()=>v102editMember(m)),...(m.role==='Admin'?[]:[w9button('Delete Member',()=>{if(confirm('Delete '+m.displayName+' from active membership? Existing game history and achievements are retained. Firebase sign-in is not deleted.'))w9run(async()=>{await w9api('deleteMemberV112',{memberID:m.memberID});await loadMembers();});})]));});members=all;};
 loadMembers=async function(){if(!auth.currentUser||$('admin').hidden||adminBusy)return;adminBusy=true;try{const r=await w9api('adminMembersV102');members=r.members;$('adminStatus').textContent=members.length+' members';renderMembers();}catch(e){$('adminStatus').textContent=e.message;}finally{adminBusy=false;renderMembers();}};$('refreshMembers').onclick=loadMembers;
@@ -1951,7 +1951,7 @@ const v13more=$('v13MoreMenu');v13more.append($('tileGrid'));$('tileGrid').class
 // Keep the legacy tile IDs for unread counters but present them as smaller rows.
 for(const b of [...$('tileGrid').children])if(/^(My Achievements|Leaderboards|Log a Game)$/i.test(b.textContent.replace(/^[^a-z]+/i,'').trim()))b.hidden=true;
 const v13extra=v11node('div',undefined,'v13MoreMenu');v13more.append(v13extra);
-function v13moreRender(){v13extra.replaceChildren();for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
+function v13moreRender(){v13extra.replaceChildren();for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['▤','Game Log Review',rduOpenOfficerLogs],['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
 // Dedicated five-button dock and equal-size header controls.
 Object.assign(v112iconPaths,{Games:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M12 12h.01M16 16h.01" stroke-width="3" stroke-linecap="round"/>',Awards:'<circle cx="12" cy="8" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',Rank:'<path d="M8 4h8v7a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 15v5M8 21h8"/>',More:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',Bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',Mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/>'});
 const v13awardNav=v11btn('',()=>w9show('achievements')),v13logNav=v11btn('',()=>w9show('log')),v13rankNav=v11btn('',()=>w9show('leaderboards')),v13moreNav=v11btn('',()=>w9show('more')),v13gamesNav=v11btn('',()=>w9show('library'));
@@ -2166,6 +2166,13 @@ function rduOpenTestPlayer(){
     button('Delete the test player',async()=>{if(confirm('Delete the isolated test player and its progress?')){show(await api('delete'));output.replaceChildren();}}),output);
   action(async()=>show(await api('status')));
 }
+const rduOfficerLogs=v102page('officer-logs','Game Log Review','');
+const rduOfficerReview=w9el('section');
+rduOfficerLogs.append(rduOfficerReview);
+function rduOpenOfficerLogs(){
+  if(w9role!=='Officer'||!v102showPage('officer-logs'))return;
+  void rduRenderPlayReviews(rduOfficerReview,rduOpenOfficerLogs);
+}
 const v13logAdmin=v11node('div',undefined,'v103adminSection');v13logAdmin.hidden=true;adminRoot.append(v13logAdmin);adminSections.push(v13logAdmin);adminTiles.append(v103tile(['','▤','Game Log Manager'],()=>{adminTiles.hidden=true;adminBack.hidden=false;for(const s of adminSections)s.hidden=s!==v13logAdmin;v13logAdminRender();}));
 function v13selectOptions(items,value,placeholder){const el=v11node('select');if(placeholder)el.add(new Option(placeholder,''));for(const r of items)el.add(new Option(r.name,r.id));el.value=value||'';return el;}
 async function rduRenderPlayReviews(root, reload){
@@ -2175,7 +2182,7 @@ async function rduRenderPlayReviews(root, reload){
     root.replaceChildren(v11node('h3','Play submissions'));
     const status=v11node('p');status.setAttribute('role','status');
     root.append(status);
-    for(const [state,title] of [['pending','Awaiting approval'],['denied','Denied']]){
+    for(const [state,title] of (w9role==='Officer'?[['pending','Awaiting approval']]:[['pending','Awaiting approval'],['denied','Denied']])){
       const selected=items.filter(item=>item.state===state);
       const block=state==='denied'?v11details(title+' · '+selected.length):v11node('section');
       if(state==='pending')block.append(v11node('h4',title+' · '+selected.length));
@@ -2186,7 +2193,7 @@ async function rduRenderPlayReviews(root, reload){
           v11node('p',[item.submitter,item.date,item.mode].filter(Boolean).join(' · ')));
         for(const player of item.players)row.append(v11node('p',[player.name,player.score,player.outcome,player.place].filter(value=>value!=='').join(' · ')));
         const actions=v11node('div',undefined,'actions');
-        for(const [operation,label] of (state==='pending'?[['approve','Approve'],['deny','Deny'],['delete','Delete']]:[['delete','Delete']])){
+        for(const [operation,label] of (w9role==='Officer'?[['approve','Approve']]:state==='pending'?[['approve','Approve'],['deny','Deny'],['delete','Delete']]:[['delete','Delete']])){
           actions.append(v11btn(label,async()=>{
             if(operation==='delete'&&!window.confirm('Permanently delete this submission?'))return;
             for(const button of root.querySelectorAll('button'))button.disabled=true;
@@ -2194,7 +2201,7 @@ async function rduRenderPlayReviews(root, reload){
               await w9api('playReviewV101',{operation,sessionID:item.id});
               v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');
               if(operation==='approve'){
-                void rduOfferVictorySong(item.id);
+                if(w9role==='Admin')void rduOfferVictorySong(item.id);
                 await reload();
               }
               else await rduRenderPlayReviews(root,reload);
@@ -2387,13 +2394,17 @@ function rduSongRequestDialog(president){
     setup.append(v11node('summary','Spotify connection'),v11btn('Continue Spotify setup',()=>start('','')),connect);
     dialog.append(setup);
   }
+  const reviewed=v11node('details');
   const draw=async()=>{
     const {items,connected}=await w9api('songRequests',{operation:'list'});
     if(president&&!connected)setup.open=true;
     rows.replaceChildren();
-    if(!items.length)rows.append(v11node('p','No song requests yet.'));
-    for(const item of items){
-      const card=w9card(rows,item.title||'Spotify track',[item.artist,item.album,item.status].filter(Boolean).join(' · '));
+    const pending=president?items.filter(item=>['Pending','Approved'].includes(item.status)):items;
+    const history=president?items.filter(item=>!['Pending','Approved'].includes(item.status)):[];
+    if(!pending.length)rows.append(v11node('p',president?'No pending song requests.':'No song requests yet.'));
+    reviewed.replaceChildren(v11node('summary','Reviewed requests ('+history.length+')'));
+    for(const item of [...pending,...history]){
+      const card=w9card(history.includes(item)?reviewed:rows,item.title||'Spotify track',[item.artist,item.album,item.status].filter(Boolean).join(' · '));
       card.append(spotifyLink('Open in Spotify','https://open.spotify.com/track/'+encodeURIComponent(item.id)));
       const options=item.status==='Pending'?[['Add','add'],['Decline','decline']]
         :item.status==='Approved'?[['Retry Add','add']]:[];
@@ -2410,6 +2421,7 @@ function rduSongRequestDialog(president){
         card.append(button);
       }
     }
+    if(history.length)rows.append(reviewed);
   };
   dialog.append(status,rows);
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
@@ -5650,9 +5662,12 @@ const rduChatSend=rduChatForm.querySelector('button');
 let rduHistoryCursor='',rduHistorySignature='',rduHistoryBusy=false,rduChatRequest=null;
 function rduChatBubble(message) {
   const bubble=w9el('article');
-  if (message.id===rduChatRequest?.id || (message.memberID || message.idOfMember) && (message.memberID || message.idOfMember)===v11hub?.me || message.canDelete && w9role!=='Admin') bubble.className='rduChatOwn';
+  if (message.canEdit || message.id===rduChatRequest?.id) bubble.className='rduChatOwn';
   const header=w9el('small',(message.name||'Member')+' · '+new Date(message.created).toLocaleString());
-  bubble.append(header,w9el('p',message.text || (message.picture?'Photo attachment':'')));
+  const body=w9el('p',message.text || (message.picture?'Photo attachment':''));
+  const edited=w9el('small','Edited');
+  edited.hidden=!message.edited;
+  bubble.append(header,body,edited);
   if (message.picture) {
     const image=w9el('img');
     image.alt='Photo attachment';
@@ -5660,10 +5675,39 @@ function rduChatBubble(message) {
     bubble.append(image);
     w9api('chatPictureV103',{room:'general',messageID:message.id}).then(result=>{image.src=result.data;}).catch(()=>image.remove());
   }
+  if(message.canEdit)bubble.append(v11btn('Edit',()=>rduEditHomeMessage(bubble,message,body,edited)));
   return bubble;
 }
+function rduEditHomeMessage(bubble,message,body,edited){
+  const edit=bubble.lastElementChild;
+  edit.hidden=true;
+  const form=w9el('form');
+  const input=w9el('textarea');
+  input.value=message.text||'';
+  input.maxLength=2000;
+  input.setAttribute('aria-label','Edit message');
+  const save=w9el('button','Save');
+  const status=w9el('small');
+  status.setAttribute('role','status');
+  const close=()=>{form.remove();edit.hidden=false;edit.focus();};
+  const cancel=v11btn('Cancel',close);
+  form.append(input,save,cancel,status);
+  bubble.append(form);
+  input.focus();
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    save.disabled=cancel.disabled=true;
+    try{
+      const result=await w9api('chatEditMessageV103',{room:'general',messageID:message.id,text:input.value,original:message.text||''});
+      message.text=result.text;
+      body.textContent=result.text||(message.picture?'Photo attachment':'');
+      edited.hidden=!result.edited;
+      close();
+    }catch(error){status.textContent=error.message;save.disabled=cancel.disabled=false;}
+  };
+}
 async function rduReadHomeChat(before='',forceBottom=false) {
-  if (!w9role || w9page!=='home' || rduHistoryBusy) return;
+  if (!w9role || w9page!=='home' || rduHistoryBusy || rduMessages.querySelector('form')) return;
   const epoch=w9epoch;
   rduHistoryBusy=true;
   rduOlder.disabled=true;
@@ -5744,6 +5788,7 @@ document.head.append(w9el('style',`
 #rduHomeChat [role=log]{display:grid;gap:8px}
 #rduHomeChat article{justify-self:start;max-width:88%;padding:8px 12px;background:var(--surface,#38304d);border:1px solid var(--line,#65528a);border-radius:14px}
 #rduHomeChat article.rduChatOwn{justify-self:end;background:var(--surface,#38304d);border-color:var(--primary,#b592ff)}
+#rduHomeChat article > button{display:block;margin:4px 0 0 auto}
 #rduHomeChat article p{margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #rduHomeChat article img{display:block;max-width:100%;max-height:220px}
 #rduHomeChat form{display:flex;align-items:end;gap:8px;margin-top:8px}
