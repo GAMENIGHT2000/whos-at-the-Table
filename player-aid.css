@@ -66,3 +66,8 @@
   font-weight: 700;
 }
 .aid-tool-icon { font-size: clamp(1.65rem, 7vw, 2.8rem); line-height: 1; }
+
+.soundboard-editor { margin-top: 1rem; }
+.soundboard-editor summary { cursor: pointer; }
+.soundboard-editor form { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.soundboard-editor form > * { max-width: 100%; }

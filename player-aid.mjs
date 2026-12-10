@@ -1,4 +1,6 @@
-export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, playerSelection}) {
+import {createSoundboard} from './soundboard.mjs?v=1';
+
+export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -57,7 +59,9 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
       }).catch(() => audio.close());
     } catch {}
   };
+  const soundboard = createSoundboard({owner,editor:soundboardEditor,el,button,content,status});
   const screen = title => {
+    soundboard.leave();
     clearInterval(tick);
     heading.textContent = title;
     status.textContent = '';
@@ -73,7 +77,8 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     content.append(grid);
     for (const [icon, label, open] of [
       ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first], ['🧮', 'Score Sheets', drafts],
-      ['➕', 'Tracker', tracker], ['✋', 'I Passed!', passed], ['⏱', 'Turn Timer', timer]
+      ['➕', 'Tracker', tracker], ['✋', 'I Passed!', passed], ['⏱', 'Turn Timer', timer],
+      ['🔊', 'Soundboard', () => { screen('Soundboard'); void soundboard.show(); }]
     ]) {
       const tile = button(label, () => {
         if (open === log || open === first) dialog.close();
@@ -523,7 +528,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   }
   dialog.append(heading, controls, content, status);
   document.body.append(dialog);
-  dialog.addEventListener('close', () => { clearInterval(tick); dialog.remove(); }, {once:true});
+  dialog.addEventListener('close', () => { soundboard.leave(); clearInterval(tick); dialog.remove(); }, {once:true});
   if (playerSelection) pick(players => {
     dialog.close();
     playerSelection.apply(players);
