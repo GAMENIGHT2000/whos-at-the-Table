@@ -2425,6 +2425,7 @@ function rduSongRequestDialog(president){
     await draw();
   })().catch(error=>{status.textContent=error.message;});
 }
+adminTiles.append(v11btn('Study Lights',async()=>{if(w9role!=='Admin')return;const {openStudyLights}=await import('./study-lights.mjs');if(w9role==='Admin')openStudyLights();}));
 adminTiles.append(v11btn('Song Requests',()=>{if(w9role==='Admin')rduSongRequestDialog(true);}));
 v111support=async function(){
   await rduPriorSupport();
