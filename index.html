@@ -3190,6 +3190,8 @@ const rdu143Customize=rdu143Panel('Customize Myself');
 rdu143Overview.append($('profileName'),v112title,$('avatar'));
 rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
 const rduVictoryProfileButton=v11btn('Victory Song',rduEditVictorySong);
+rduVictoryProfileButton.classList.add('primary');
+v13moodDialog.querySelector('h2').after(v11btn('Victory Song',rduEditVictorySong));
 adminTiles.append(v11btn('Game Songs',()=>{
   if(w9role==='Admin')void rduEditGameSongs();
 }));
@@ -3308,7 +3310,9 @@ async function rduOfferVictorySong(sessionID){
   }catch(error){$('pageNotice').textContent='Game result saved. '+error.message;}
 }
 const rdu143Requests=v11node('section');
-rdu143Customize.append(rdu143Requests);
+const rdu143RequestDetails=v11details('Name and title changes');
+rdu143RequestDetails.append(rdu143Requests);
+rdu143Customize.append(rdu143RequestDetails);
 
 const rdu143Awards=$('page-achievements');
 rdu143Awards.classList.remove('view');
@@ -3318,10 +3322,14 @@ const rdu143Games=rdu143Panel('My Games');
 const rdu143Owned=$('ownedCount').closest('.profile-grid');
 if(rdu143Owned){const heading=rdu143Owned.previousElementSibling;if(heading?.tagName==='H2')rdu143Games.append(heading);rdu143Games.append(rdu143Owned);}
 const rdu143PrivacyHeading=[...rdu143Profile.children].find(node=>node.textContent==='Privacy & contact');
+const rdu143PrivacyDetails=v11details('Privacy settings');
 if(rdu143PrivacyHeading){
   const description=rdu143PrivacyHeading.nextElementSibling;
-  rdu143Customize.prepend(rdu143PrivacyHeading,description);
+  rdu143PrivacyHeading.remove();
+  if(description?.tagName==='P')rdu143PrivacyDetails.append(description);
 }
+rdu143PrivacyDetails.append($('privacyForm'));
+rdu143Customize.append(rdu143PrivacyDetails);
 rdu143Customize.prepend(rduVictoryProfileButton);
 
 for(const [label,page] of [['Favorites','favorites'],['Owned','collection'],['Played','played'],['Can teach','teach']]){
