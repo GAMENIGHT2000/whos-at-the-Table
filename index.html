@@ -2994,12 +2994,18 @@ function rduChampionBadge(game){
     svg('path',{id:id+'Bottom',d:'M 12,85 A 68,68 0 0,0 148,85'}));
   root.append(defs,svg('circle',{cx:80,cy:80,r:76,fill:'url(#'+id+'Gold)',stroke:'#efce78','stroke-width':2}),
     svg('circle',{cx:80,cy:80,r:49,fill:'#25242e',stroke:'#785019','stroke-width':2}));
-  if(game.art)root.append(svg('image',{href:game.art,x:31,y:31,width:98,height:98,preserveAspectRatio:'xMidYMid meet','clip-path':'url(#'+id+'Clip)'}));
-  else{
-    const fallback=svg('text',{x:80,y:90,'text-anchor':'middle','font-size':28,fill:'#f7de91'});
-    fallback.textContent=game.name.trim().slice(0,1).toUpperCase();
-    root.append(fallback);
+  const covers=[game.art,game.catalogArt].map(value=>String(value||'').replace(/^'/,''))
+    .filter(value=>/^https:\/\//i.test(value));
+  const fallback=svg('text',{x:80,y:90,'text-anchor':'middle','font-size':28,fill:'#f7de91'});
+  fallback.textContent=game.name.trim().slice(0,1).toUpperCase();
+  function showCover(index){
+    if(index===covers.length){root.insertBefore(fallback,root.children[3]||null);return;}
+    const image=svg('image',{href:covers[index],x:31,y:31,width:98,height:98,
+      preserveAspectRatio:'xMidYMid meet','clip-path':'url(#'+id+'Clip)'});
+    image.addEventListener('error',()=>{image.remove();showCover(index+1);},{once:true});
+    root.insertBefore(image,root.children[3]||null);
   }
+  showCover(0);
   function curved(path,label,size){
     const text=svg('text',{'font-size':size,'font-family':'system-ui','font-weight':750,fill:'#1f140b','text-anchor':'middle'});
     const arc=svg('textPath',{href:'#'+path,startOffset:'50%'});
