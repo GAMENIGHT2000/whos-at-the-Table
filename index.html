@@ -104,7 +104,7 @@ const rduEventHubPreview=new URLSearchParams(location.search).get('event-hub')==
 const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
   const request = JSON.parse(options.body);
-  const cloudSessionActions = ['playersV101','leaderV101','deleteUnrecordedLog','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
+  const cloudSessionActions = ['playersV101','leaderV101','deleteUnrecordedLog','memberStateV111','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
   if (rduCloudReadsEnabled && (cloudSessionActions.includes(request.action) || request.action === 'listLogsV13' ||
       request.action === 'rduChampions' && ['counts','active'].includes(request.operation) ||
       request.action === 'playReviewV101' && w9role!=='Officer' && ['list','deny','delete'].includes(request.operation))) {
@@ -5588,9 +5588,40 @@ document.head.append(w9el('style',`
 `));
 
 /* President Dashboard, alerts, and general chat on Home. */
+function rduOpenSpotifyMusicBoard(){
+  if(w9role!=='Admin')return;
+  const {dialog,status}=rduVictoryDialog('Spotify Music');
+  dialog.querySelector('button').setAttribute('aria-label','Close Spotify Music');
+  const actions=w9el('div',undefined,'actions');
+  let busy=false;
+  const run=async(operation,shuffle)=>{
+    if(busy)return;
+    busy=true;
+    for(const button of actions.children)button.disabled=true;
+    status.textContent='Contacting Spotify…';
+    try{
+      const result=await w9api('songRequests',{operation,shuffle});
+      const messages={musicPlay:'Spotify started the Game Night playlist.',musicPause:'Paused on Game Night Dot.',musicResume:'Resumed on Game Night Dot.',musicShuffle:shuffle?'Shuffle is on.':'Shuffle is off.'};
+      status.textContent=messages[operation] || (result.available?'Game Night Dot is available.':'Game Night Dot is unavailable in Spotify. Start Spotify on the Dot, then check again.');
+    }catch(error){status.textContent=error.message;}
+    finally{
+      busy=false;
+      for(const button of actions.children)button.disabled=false;
+    }
+  };
+  for(const [label,operation,shuffle] of [
+    ['Play Game Night','musicPlay'],['Pause','musicPause'],['Resume','musicResume'],
+    ['Shuffle On','musicShuffle',true],['Shuffle Off','musicShuffle',false],['Check speaker','musicStatus']
+  ])actions.append(v11btn(label,()=>run(operation,shuffle),operation==='musicPlay'));
+  dialog.append(w9el('p','Speaker: Game Night Dot'),actions);
+  dialog.showModal();
+  void run('musicStatus');
+}
+adminTiles.append(v103tile(['','♫','Spotify Music'],rduOpenSpotifyMusicBoard));
+
 const rduAdminOrder = [
   ['Manage Members','👥'], ['Manage Attendance','✓'], ['Game Log Manager','▤'], ['Song Requests','♫'],
-  ['Control Room','◈'], ['Expected Arrivals','◷'], ['Manage Events','▦'],
+  ['Control Room','◈'], ['Expected Arrivals','◷'], ['Manage Events','▦'], ['Spotify Music','♫'],
   ['Website Settings','⚙'], ['Manage Achievements','★'], ['Game Library','▥'],
   ['Leaderboard artwork','🏆'], ['Test Player','♟'], ['Feature Requests and Suggestions','💬'],
   ['Game Champions','🏅'], ['Game Songs','♫'], ['Default Achievement Artwork','★'],
