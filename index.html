@@ -3189,7 +3189,7 @@ const rdu143Overview=rdu143Panel('Overview');
 const rdu143Customize=rdu143Panel('Customize Myself');
 rdu143Overview.append($('profileName'),v112title,$('avatar'));
 rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
-rdu143Customize.append(v11btn('Victory Song',rduEditVictorySong));
+const rduVictoryProfileButton=v11btn('Victory Song',rduEditVictorySong);
 adminTiles.append(v11btn('Game Songs',()=>{
   if(w9role==='Admin')void rduEditGameSongs();
 }));
@@ -3322,6 +3322,7 @@ if(rdu143PrivacyHeading){
   const description=rdu143PrivacyHeading.nextElementSibling;
   rdu143Customize.prepend(rdu143PrivacyHeading,description);
 }
+rdu143Customize.prepend(rduVictoryProfileButton);
 
 for(const [label,page] of [['Favorites','favorites'],['Owned','collection'],['Played','played'],['Can teach','teach']]){
   rdu143Games.append(v11btn(label,()=>w9show(page)));
