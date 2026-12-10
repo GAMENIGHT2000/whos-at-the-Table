@@ -103,6 +103,9 @@ const rduCloudReadsEnabled=new URLSearchParams(location.search).get('cloud-reads
 const rduEventHubPreview=new URLSearchParams(location.search).get('event-hub')==='preview';
 const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
+  if(JSON.parse(options.body).action==='songRequests'){
+    return fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{...options,signal:AbortSignal.timeout(55000)});
+  }
   if(rduCloudReadsEnabled){
     const payload=JSON.parse(options.body);
     if((rduCoreActions.has(payload.action)||payload.action==='hubV11')&&!(payload.action==='login'&&(payload.firstName||payload.lastInitial))&&
@@ -2279,10 +2282,115 @@ v13moreRender=function(){
     button.dataset.rduSuggest='true';
     if(existing)existing.replaceWith(button);
     else root.prepend(button);
+    const song= root.querySelector('[data-rdu-song-request]') ?? v11btn('Song Requests',()=>rduSongRequestDialog(false));
+    song.dataset.rduSongRequest='true';
+    root.prepend(song);
   }
   return answer;
 };
 const rduPriorSupport=v111support;
+const rduSongReturn=new URLSearchParams(location.search);
+if(/^[A-Za-z0-9_-]{43}$/.test(rduSongReturn.get('state')??'')&&
+    (rduSongReturn.has('code')||rduSongReturn.has('error'))){
+  sessionStorage.setItem('rdu-song-return',JSON.stringify({state:rduSongReturn.get('state'),code:rduSongReturn.get('code')}));
+  history.replaceState(null,'',location.pathname);
+}
+function rduSongRequestDialog(president){
+  const dialog=v11node('dialog',undefined,'v102dialog');
+  const heading=v11node('h2',president?'Song Requests':'Request a Song');
+  const status=v11node('p');
+  status.setAttribute('role','status');
+  const rows=v11node('section');
+  const spotifyLink=(label,url)=>{
+    const a=v11node('a',label);
+    a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+    return a;
+  };
+  dialog.append(heading);
+  if(!president){
+    const form=v11node('form'),query=v11node('input'),results=v11node('div');
+    query.type='search';query.required=true;query.maxLength=100;query.placeholder='Search song or artist';
+    const submit=v11node('button','Search');
+    form.append(rduSuggestionLabel('Song or artist',query),submit);
+    form.onsubmit=async event=>{
+      event.preventDefault();submit.disabled=true;
+      try{
+        const {items}=await w9api('songRequests',{operation:'search',query:query.value});
+        results.replaceChildren();
+        status.textContent=items.length?'':'No recordings found.';
+        for(const item of items){
+          const card=w9card(results,item.title,[item.artist,item.album].filter(Boolean).join(' · '));
+          const request=v11btn('Request',async()=>{
+            request.disabled=true;
+            try{
+              const result=await w9api('songRequests',{operation:'suggest',id:item.id});
+              status.textContent=result.duplicate?'That recording was already requested.':'Song requested.';
+              await draw();
+            }catch(error){status.textContent=error.message;request.disabled=false;}
+          });
+          request.setAttribute('aria-label','Request '+item.title+' by '+item.artist+' from '+item.album);
+          card.append(spotifyLink('Spotify','https://open.spotify.com/track/'+encodeURIComponent(item.id)),request);
+        }
+      }catch(error){status.textContent=error.message;}
+      finally{submit.disabled=false;}
+    };
+    dialog.append(form,results);
+  }
+  const setup=v11node('details');
+  if(president){
+    const connect=v11node('form'),client=v11node('input'),secret=v11node('input');
+    client.required=secret.required=true;secret.type='password';client.autocomplete=secret.autocomplete='off';
+    connect.append(rduSuggestionLabel('Spotify Client ID',client),rduSuggestionLabel('Spotify Client Secret',secret),v11node('button','Connect Spotify'));
+    connect.onsubmit=async event=>{
+      event.preventDefault();
+      try{
+        const result=await w9api('songRequests',{operation:'connect',client:client.value.trim(),secret:secret.value.trim()});
+        secret.value='';
+        location.assign(result.url);
+      }catch(error){status.textContent=error.message;}
+    };
+    setup.append(v11node('summary','Spotify connection'),connect);
+    dialog.append(setup);
+  }
+  const draw=async()=>{
+    const {items,connected}=await w9api('songRequests',{operation:'list'});
+    if(president&&!connected)setup.open=true;
+    rows.replaceChildren();
+    if(!items.length)rows.append(v11node('p','No song requests yet.'));
+    for(const item of items){
+      const card=w9card(rows,item.title||'Spotify track',[item.artist,item.album,item.status].filter(Boolean).join(' · '));
+      card.append(spotifyLink('Open in Spotify','https://open.spotify.com/track/'+encodeURIComponent(item.id)));
+      const options=item.status==='Pending'?[['Add','add'],['Decline','decline']]
+        :item.status==='Approved'?[['Retry Add','add']]:[];
+      if(president)for(const [label,operation] of options){
+        const button=v11btn(label,async()=>{
+          button.disabled=true;
+          try{
+            const result=await w9api('songRequests',{operation,id:item.id});
+            status.textContent=result.alreadyPresent?'Already on Game Night.':result.status==='Added'?'Added to Game Night.':result.status;
+            await draw();
+          }catch(error){status.textContent=error.message;await draw().catch(()=>{});}
+          finally{button.disabled=false;}
+        });
+        card.append(button);
+      }
+    }
+  };
+  dialog.append(status,rows,v11btn('Close',()=>dialog.close()));
+  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+  (async()=>{
+    if(president){
+      const returned=JSON.parse(sessionStorage.getItem('rdu-song-return')??'null');
+      sessionStorage.removeItem('rdu-song-return');
+      if(returned?.code){
+        await w9api('songRequests',{operation:'finish',...returned});
+        status.textContent='Spotify connected to Game Night.';
+      }else if(returned)status.textContent='Spotify authorization was declined.';
+    }
+    await draw();
+  })().catch(error=>{status.textContent=error.message;});
+}
+adminTiles.append(v11btn('Song Requests',()=>{if(w9role==='Admin')rduSongRequestDialog(true);}));
 v111support=async function(){
   await rduPriorSupport();
   $('v111Support').prepend(v11btn('Suggest a Feature',rduOpenSuggestion));
