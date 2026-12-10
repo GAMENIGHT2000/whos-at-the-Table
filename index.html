@@ -104,7 +104,7 @@ const rduEventHubPreview=new URLSearchParams(location.search).get('event-hub')==
 const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
   const request = JSON.parse(options.body);
-  const cloudSessionActions = ['playersV101','leaderV101','deleteUnrecordedLog','memberStateV111','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
+  const cloudSessionActions = ['playersV101','leaderV101','deleteUnrecordedLog','memberStateV111','adminMembersV102','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
   if (rduCloudReadsEnabled && (cloudSessionActions.includes(request.action) || request.action === 'listLogsV13' ||
       request.action === 'rduChampions' && ['counts','active'].includes(request.operation) ||
       request.action === 'playReviewV101' && w9role!=='Officer' && ['list','deny','delete'].includes(request.operation))) {
