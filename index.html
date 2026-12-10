@@ -2303,6 +2303,14 @@ w9approved=function(role){
 function rduSongRequestDialog(president){
   const dialog=v11node('dialog',undefined,'v102dialog');
   const heading=v11node('h2',president?'Song Requests':'Request a Song');
+  heading.id='rduSongRequestTitle';
+  dialog.setAttribute('aria-labelledby',heading.id);
+  const toolbar=v11node('div');
+  Object.assign(toolbar.style,{position:'sticky',top:'0',background:'inherit',zIndex:'1',
+    display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px'});
+  const close=v11btn('×',()=>dialog.close());
+  close.setAttribute('aria-label','Close Song Requests');
+  toolbar.append(heading,close);
   const status=v11node('p');
   status.setAttribute('role','status');
   const rows=v11node('section');
@@ -2311,7 +2319,7 @@ function rduSongRequestDialog(president){
     a.href=url;a.target='_blank';a.rel='noopener noreferrer';
     return a;
   };
-  dialog.append(heading);
+  dialog.append(toolbar);
   if(!president){
     const form=v11node('form'),query=v11node('input'),results=v11node('div');
     query.type='search';query.required=true;query.maxLength=100;query.placeholder='Search song or artist';
@@ -2384,7 +2392,7 @@ function rduSongRequestDialog(president){
       }
     }
   };
-  dialog.append(status,rows,v11btn('Close',()=>dialog.close()));
+  dialog.append(status,rows);
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
   (async()=>{
     if(president){
