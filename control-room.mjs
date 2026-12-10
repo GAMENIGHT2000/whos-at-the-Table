@@ -15,6 +15,10 @@ export function openControlRoom(owner) {
   setup.href='http://127.0.0.1:4486/setup';
   setup.target='_blank';
   setup.rel='noopener';
+  const shared=element('a','Open shared Control Room');
+  shared.href='https://joey.tail932da5.ts.net:8444/';
+  shared.target='_blank';
+  shared.rel='noopener';
   const pairing=Object.assign(element('input'),{type:'password',autocomplete:'off'});
   const pairingLabel=element('label','Local pairing code');
   pairingLabel.append(pairing);
@@ -90,7 +94,7 @@ export function openControlRoom(owner) {
     form.remove();
     status.textContent='The local command tab shows whether Home Assistant accepted the command.';
   }
-  dialog.append(close,element('h2','Control Room'),list,button('Add Control',()=>edit()),editor,setup,pairingLabel,status);
+  dialog.append(close,element('h2','Control Room'),shared,list,button('Add Control',()=>edit()),editor,setup,pairingLabel,status);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   draw();
   document.body.append(dialog);
