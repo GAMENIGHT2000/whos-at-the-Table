@@ -104,10 +104,11 @@ const rduEventHubPreview=new URLSearchParams(location.search).get('event-hub')==
 const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
   const request = JSON.parse(options.body);
-  if (rduCloudReadsEnabled && (request.action === 'listLogsV13' ||
-      request.action === 'playReviewV101' && request.operation === 'list')) {
+  const cloudSessionActions = ['openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
+  if (rduCloudReadsEnabled && (cloudSessionActions.includes(request.action) || request.action === 'listLogsV13' ||
+      request.action === 'playReviewV101' && ['list','deny','delete'].includes(request.operation))) {
     return fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{
-      ...options, signal:AbortSignal.timeout(10000)
+      ...options, signal:options.signal || AbortSignal.timeout(10000)
     });
   }
   if(['songRequests','victorySongs'].includes(JSON.parse(options.body).action)){
