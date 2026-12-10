@@ -1224,7 +1224,7 @@ function v11renderEvent(root,e,d,member,featured=false){const c=v11node('article
 const v11oldRender=w9renderEvents;w9renderEvents=function(root,events,member){if(member){v11eventList=events;if(!v11hub){root.replaceChildren(v11node('p','Loading event tools…'));return;}v11renderEvents(root,events,true);}else{v11pub.events=events;v11renderEvents(root,events,false);}};
 function v11renderEvents(root,events,member){root.replaceChildren();for(const [i,e] of events.entries()){const d=member?v11hub?.events.find(x=>x.id===e.id):{photo:v11pub.photos?.[e.id]};v11renderEvent(root,e,d,member,i===0);}if(!events.length)root.append(v11node('p','No upcoming events have been posted.'));}
 function v11renderHome(){if(!v11hub||w9page!=='home')return;v11moodRender();const e=v11eventList[0];v11HomeEvent.replaceChildren();if(e)v11renderEvent(v11HomeEvent,e,v11hub.events.find(x=>x.id===e.id),true,true);else v11HomeEvent.append(v11node('p','No upcoming events have been posted.'));}
-function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('Mark all read',()=>v11write('saveReadV11',{},v11renderNotes)));for(const n of v11hub?.notifications||[]){const row=v11node('div',undefined,'v11notice'+(!n.read&&!rduReadAlertIds.has(n.id)?' unread':''));row.append(v11node('strong',n.message),v11node('p',new Date(n.date).toLocaleString()));root.append(row);}if(!v11hub?.notifications.length)root.append(v11node('p','No notifications yet.'));}
+function v11renderNotes(){const root=$('v11Notes');root.replaceChildren(v11btn('Mark all read',()=>v11write('saveReadV11',{},v11renderNotes)));for(const n of v11hub?.notifications||[]){const row=v11node('div',undefined,'v11notice'+(!n.read&&!rduReadAlertIds.has(n.id)?' unread':''));row.append(v11node('strong',n.message),v11node('p',new Date(n.date).toLocaleString()));if(w9role==='Admin'&&n.kind==='playReview'&&n.id.startsWith('play-review:'))void rduAddAlertApproval(row,n.id.slice('play-review:'.length));root.append(row);}if(!v11hub?.notifications.length)root.append(v11node('p','No notifications yet.'));}
 async function v11refresh(force=false){if(!w9role||!auth.currentUser)return;if(v11fetching&&!force)return v11fetching;const gen=++v11generation,epoch=w9epoch;
 const fallbackPage=w9page,publicTarget=fallbackPage==='home'?v11HomeEvent:fallbackPage==='events'?$('eventsList'):null;
 let memberEventsReady=false;
@@ -1700,7 +1700,7 @@ v112scoreUI=function(){
   rduDrawTeamSetup();
 };
 rduMode.onchange=v112scoreUI;
-v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
+v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}if(r.pending)void rduPlaySubmittedVictorySong(sid,rduResultRequest(sid));v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
 function rduStandingsLabel(kind,start){
   const year=start.slice(0,4);
@@ -3291,13 +3291,13 @@ function rduEditVictorySong(){
     current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
   }).catch(error=>{status.textContent=error.message;});
 }
-async function rduOfferVictorySong(sessionID){
+async function rduPlaySubmittedVictorySong(sessionID,requestID){
   try{
-    const {song,gameID,outcome}=await w9api('victorySongs',{operation:'offer',sessionID});
+    const {song,gameID,outcome}=await w9api('victorySongs',{operation:'submissionOffer',sessionID,requestID});
     const file=gameID?await import('./victory-game-audio.mjs').then(({gameAudio})=>gameAudio(gameID,outcome)).catch(()=>null):null;
     if(!song&&!file)return;
     const {dialog,status}=rduVictoryDialog('Victory Song');
-    status.textContent='Game result saved.';
+    status.textContent='Submitted for President approval.';
     let audio,url;
     const stopLocal=()=>{audio?.pause();if(url)URL.revokeObjectURL(url);audio=url=undefined;};
     dialog.addEventListener('close',stopLocal,{once:true});
@@ -3320,7 +3320,7 @@ async function rduOfferVictorySong(sessionID){
       }catch(error){status.textContent=error.message;stop.disabled=false;}
     });
     stop.disabled=true;
-    dialog.append(v11node('p',file?file.name:song.title+' — '+song.artist),play,stop,v11btn('Skip',()=>dialog.close()));
+    dialog.append(v11node('p',file?file.name:song.title+' — '+song.artist),play,stop);
     dialog.showModal();
   }catch(error){$('pageNotice').textContent='Game result saved. '+error.message;}
 }
@@ -4659,6 +4659,26 @@ async function rduOpenFeedback(){
       content.append(card);
     }
   }catch(error){status.textContent=error.message;}
+}
+let rduAlertApprovalRead;
+async function rduAddAlertApproval(row,sessionID){
+  try{
+    rduAlertApprovalRead??=w9api('playReviewV101',{operation:'list'}).finally(()=>{rduAlertApprovalRead=null;});
+    const {items}=await rduAlertApprovalRead;
+    if(!row.isConnected||!items.some(item=>item.id===sessionID&&item.state==='pending'))return;
+    const status=v11node('p');
+    status.setAttribute('role','status');
+    const approve=v11btn('Approve',async()=>{
+      approve.disabled=true;
+      try{
+        await w9api('playReviewV101',{operation:'approve',sessionID});
+        v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');
+        status.textContent='Approved.';
+        approve.remove();
+      }catch(error){status.textContent=error.message;approve.disabled=false;}
+    });
+    row.append(approve,status);
+  }catch{}
 }
 const rduNotesBeforeFeedback=v11renderNotes;
 v11renderNotes=function(){rduNotesBeforeFeedback();$('v11Notes').prepend(v11btn('Game Feedback',rduOpenFeedback));};
