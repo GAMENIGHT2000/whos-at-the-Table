@@ -103,7 +103,7 @@ const rduCloudReadsEnabled=new URLSearchParams(location.search).get('cloud-reads
 const rduEventHubPreview=new URLSearchParams(location.search).get('event-hub')==='preview';
 const rduCoreActions=new Set(['publicHome','publicV11','login','listGroupLibrary','catalogV12','saveSeatV11']);
 async function rduCoreFetch(url,options){
-  if(JSON.parse(options.body).action==='songRequests'){
+  if(['songRequests','victorySongs'].includes(JSON.parse(options.body).action)){
     return fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{...options,signal:AbortSignal.timeout(55000)});
   }
   if(rduCloudReadsEnabled){
@@ -2177,7 +2177,10 @@ async function rduRenderPlayReviews(root, reload){
             try{
               await w9api('playReviewV101',{operation,sessionID:item.id});
               v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');
-              if(operation==='approve')await reload();
+              if(operation==='approve'){
+                void rduOfferVictorySong(item.id);
+                await reload();
+              }
               else await rduRenderPlayReviews(root,reload);
             }catch(error){
               status.textContent=error.message;
@@ -3186,6 +3189,124 @@ const rdu143Overview=rdu143Panel('Overview');
 const rdu143Customize=rdu143Panel('Customize Myself');
 rdu143Overview.append($('profileName'),v112title,$('avatar'));
 rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
+rdu143Customize.append(v11btn('Victory Song',rduEditVictorySong));
+adminTiles.append(v11btn('Game Songs',()=>{
+  if(w9role==='Admin')void rduEditGameSongs();
+}));
+async function rduEditGameSongs(){
+  const {dialog,status}=rduVictoryDialog('Game Songs');
+  dialog.showModal();
+  try{
+    const [{gameAudio},{games}]=await Promise.all([
+      import('./victory-game-audio.mjs'),w9api('listLogsV13',{options:true})
+    ]);
+    if(!dialog.open)return;
+    const game=v11node('select'),result=v11node('select'),file=v11node('input');
+    game.replaceChildren(...games.map(entry=>new Option(entry.name,entry.id)));
+    result.replaceChildren(new Option('Win'),new Option('Loss'));
+    file.type='file';file.accept='.mp3,audio/mpeg';
+    const refresh=async()=>{
+      const stored=await gameAudio(game.value,result.value);
+      status.textContent=stored?'Saved: '+stored.name:'No song saved for this result.';
+    };
+    const change=async value=>{
+      try{await gameAudio(game.value,result.value,value);file.value='';await refresh();}
+      catch(error){status.textContent=error.message;}
+    };
+    const update=()=>refresh().catch(error=>{status.textContent=error.message;});
+    game.onchange=result.onchange=update;
+    dialog.append(v11node('p','Uploaded MP3s play on this device and are saved in this browser.'),
+      rduSuggestionLabel('Game',game),rduSuggestionLabel('Result',result),rduSuggestionLabel('Upload MP3',file),
+      v11btn('Save Game Song',()=>{
+        const audio=file.files[0];
+        if(!audio||!/\.mp3$/i.test(audio.name)||audio.size>15000000){status.textContent='Choose an MP3 under 15 MB.';return;}
+        return change(audio);
+      }),v11btn('Remove Game Song',()=>change(null)));
+    await refresh();
+  }catch(error){status.textContent=error.message;}
+}
+function rduVictoryDialog(title){
+  const dialog=v11node('dialog',undefined,'v102dialog');
+  const titleNode=v11node('h2',title);
+  titleNode.id='rduVictorySongTitle';
+  dialog.setAttribute('aria-labelledby',titleNode.id);
+  const bar=v11node('div');
+  Object.assign(bar.style,{position:'sticky',top:'0',background:'inherit',zIndex:'1',display:'flex',justifyContent:'space-between',alignItems:'center'});
+  const close=v11btn('×',()=>dialog.close());
+  close.setAttribute('aria-label','Close Victory Song');
+  bar.append(titleNode,close);
+  const status=v11node('p');status.setAttribute('role','status');
+  dialog.append(bar,status);
+  document.body.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  return {dialog,status};
+}
+function rduEditVictorySong(){
+  const {dialog,status}=rduVictoryDialog('Victory Song');
+  const current=v11node('p'),results=v11node('div'),form=v11node('form'),query=v11node('input');
+  query.type='search';query.required=true;query.maxLength=100;query.placeholder='Song or artist';
+  const search=v11node('button','Search Spotify');
+  form.append(rduSuggestionLabel('Song or artist',query),search);
+  const save=async id=>{
+    try{
+      const {song}=await w9api('victorySongs',{operation:'save',id});
+      current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
+      status.textContent=song?'Victory song saved.':'Victory song removed.';
+      results.replaceChildren();
+    }catch(error){status.textContent=error.message;}
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();search.disabled=true;
+    try{
+      const {items}=await w9api('songRequests',{operation:'search',query:query.value});
+      status.textContent=items.length?'':'No songs found.';
+      results.replaceChildren();
+      for(const track of items){
+        const card=w9card(results,track.title,[track.artist,track.album].filter(Boolean).join(' · '));
+        card.append(v11btn('Save Victory Song',()=>save(track.id)));
+      }
+    }catch(error){status.textContent=error.message;}
+    finally{search.disabled=false;}
+  };
+  dialog.append(current,form,results,v11btn('Remove Victory Song',()=>save(null)));
+  dialog.showModal();
+  w9api('victorySongs',{operation:'profile'}).then(({song})=>{
+    current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
+  }).catch(error=>{status.textContent=error.message;});
+}
+async function rduOfferVictorySong(sessionID){
+  try{
+    const {song,gameID,outcome}=await w9api('victorySongs',{operation:'offer',sessionID});
+    const file=gameID?await import('./victory-game-audio.mjs').then(({gameAudio})=>gameAudio(gameID,outcome)).catch(()=>null):null;
+    if(!song&&!file)return;
+    const {dialog,status}=rduVictoryDialog('Victory Song');
+    status.textContent='Game result saved.';
+    let audio,url;
+    const stopLocal=()=>{audio?.pause();if(url)URL.revokeObjectURL(url);audio=url=undefined;};
+    dialog.addEventListener('close',stopLocal,{once:true});
+    const play=v11btn(file?(outcome==='Loss'?'Play Game Loss Song':'Play Game Victory Song'):'Play '+song.name+'’s Victory Song',async()=>{
+      play.disabled=true;
+      try{
+        if(file){
+          url=URL.createObjectURL(file);audio=new Audio(url);await audio.play();
+        }else await w9api('victorySongs',{operation:'play',sessionID});
+        status.textContent=file?'Playing on this device.':'Spotify accepted playback on Game Night Dot.';
+        stop.disabled=false;
+      }catch(error){stopLocal();status.textContent=error.message;play.disabled=false;}
+    });
+    const stop=v11btn('Stop',async()=>{
+      stop.disabled=true;
+      try{
+        if(file)stopLocal();
+        else await w9api('victorySongs',{operation:'stop',sessionID});
+        status.textContent='Playback stopped.';
+      }catch(error){status.textContent=error.message;stop.disabled=false;}
+    });
+    stop.disabled=true;
+    dialog.append(v11node('p',file?file.name:song.title+' — '+song.artist),play,stop,v11btn('Skip',()=>dialog.close()));
+    dialog.showModal();
+  }catch(error){$('pageNotice').textContent='Game result saved. '+error.message;}
+}
 const rdu143Requests=v11node('section');
 rdu143Customize.append(rdu143Requests);
 
