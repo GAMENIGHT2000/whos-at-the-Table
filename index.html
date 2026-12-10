@@ -3168,7 +3168,7 @@ v104token=function(award){
   return token;
 };
 const rdu143RegistrationLink=v11node('p',undefined,'rdu143CreateAccount');
-const rdu143JoinLink=v11node('a','create an account');
+const rdu143JoinLink=v11node('a','Create an account');
 rdu143JoinLink.href='#login';
 rdu143JoinLink.onclick=event=>{
   event.preventDefault();
@@ -3176,7 +3176,7 @@ rdu143JoinLink.onclick=event=>{
   $('login').scrollIntoView({behavior:'smooth'});
   $('email').focus();
 };
-rdu143RegistrationLink.append('For full access, ',rdu143JoinLink,'.');
+rdu143RegistrationLink.append(rdu143JoinLink);
 $('topLogin').after(rdu143RegistrationLink);
 const rdu143PendingDiscord=v11node('div');
 $('memberStatus').after(rdu143PendingDiscord);
@@ -3947,7 +3947,7 @@ button.rduTaught[aria-pressed=true]{background:#ffcf57;color:#201419;border-colo
 .rduRetroScoreboard .rduRankUp{color:#9ff3ba}
 .rduRetroScoreboard .rduRankDown{color:#ffb4bb}
 .rduRetroScoreboard .rduRankNeutral{color:#edddff}
-.rdu143CreateAccount{flex:0 0 100%;text-align:center;font-size:.9rem}
+.rdu143CreateAccount{flex:0 0 100%;text-align:center;margin:.55rem 0}.rdu143CreateAccount a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.35rem 1.25rem;border:2px solid #edcc73;border-radius:12px;background:#f5d680;color:#281c0d;font-size:1.1rem;font-weight:800;text-decoration:none}.rdu143CreateAccount a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 `);
 document.head.append(rdu143Style);
 
