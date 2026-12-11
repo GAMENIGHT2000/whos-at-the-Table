@@ -1710,7 +1710,7 @@ v112scoreUI=function(){
   rduDrawTeamSetup();
 };
 rduMode.onchange=v112scoreUI;
-v112form.onsubmit=e=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
+v112form.onsubmit=(e,onSaved)=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});onSaved?.(r);if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
 function rduStandingsLabel(kind,start){
   const year=start.slice(0,4);
@@ -2220,7 +2220,6 @@ async function rduRenderPlayReviews(root, reload){
               await w9api('playReviewV101',{operation,sessionID:item.id});
               v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');
               if(operation==='approve'){
-                if(w9role==='Admin')void rduOfferVictorySong(item.id);
                 await reload();
               }
               else await rduRenderPlayReviews(root,reload);
@@ -3244,6 +3243,14 @@ const rdu143Customize=rdu143Panel('Customize Myself');
 rdu143Overview.append($('profileName'),v112title,$('avatar'));
 rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
 const rduVictoryProfileButton=v11btn('Victory Song',rduEditVictorySong);
+const rduManagedMemberSong=v11btn('Victory Song',()=>rduEditVictorySong(v102member));
+rduManagedMemberSong.hidden=true;
+memberForm.append(rduManagedMemberSong);
+const rduEditMemberBeforeSong=v102editMember;
+v102editMember=function(member=null){
+  rduEditMemberBeforeSong(member);
+  rduManagedMemberSong.hidden=w9role!=='Admin'||member?.status!=='Approved';
+};
 rduVictoryProfileButton.classList.add('primary');
 v13moodDialog.querySelector('h2').after(v11btn('Victory Song',rduEditVictorySong));
 adminTiles.append(v11btn('Game Songs',()=>{
@@ -3253,34 +3260,72 @@ async function rduEditGameSongs(){
   const {dialog,status}=rduVictoryDialog('Game Songs');
   dialog.showModal();
   try{
-    const [{gameAudio},{games}]=await Promise.all([
-      import('./victory-game-audio.mjs'),w9api('listLogsV13',{options:true})
-    ]);
+    const {games}=await w9api('listLogsV13',{options:true});
     if(!dialog.open)return;
-    const game=v11node('select'),result=v11node('select'),file=v11node('input');
+    const game=v11node('select'),result=v11node('select'),query=v11node('input');
+    const choices=v11node('div'),form=v11node('form');
     game.replaceChildren(...games.map(entry=>new Option(entry.name,entry.id)));
     result.replaceChildren(new Option('Win'),new Option('Loss'));
-    file.type='file';file.accept='.mp3,audio/mpeg';
-    const refresh=async()=>{
-      const stored=await gameAudio(game.value,result.value);
-      status.textContent=stored?'Saved: '+stored.name:'No song saved for this result.';
+    query.type='search';query.placeholder='Song or artist';query.required=true;
+    const search=v11node('button','Search Spotify');
+    form.append(rduSuggestionLabel('Song or artist',query),search);
+    const selection=()=>({gameID:game.value,outcome:result.value});
+    let version=0;
+    const display=song=>{status.textContent=song?'Saved: '+song.title+' — '+song.artist:'No Spotify song saved for this result.';};
+    async function refresh(){
+      const ticket=++version;
+      choices.replaceChildren();
+      try{
+        const {song}=await w9api('victorySongs',{operation:'gameSong',...selection()});
+        if(dialog.open&&ticket===version)display(song);
+      }catch(error){if(dialog.open&&ticket===version)status.textContent=error.message;}
+    }
+    async function save(id){
+      const ticket=++version;
+      choices.replaceChildren();
+      try{
+        const {song}=await w9api('victorySongs',{operation:'saveGameSong',...selection(),id});
+        if(dialog.open&&ticket===version)display(song);
+      }catch(error){if(dialog.open&&ticket===version)status.textContent=error.message;}
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const ticket=++version;
+      search.disabled=true;
+      choices.replaceChildren();
+      try{
+        const {items}=await w9api('songRequests',{operation:'search',query:query.value});
+        if(!dialog.open||ticket!==version)return;
+        if(!items.length)choices.append(v11node('p','No tracks found.'));
+        for(const track of items){
+          const row=v11node('article',undefined,'record');
+          row.append(v11node('strong',track.title+' — '+track.artist),
+            v11node('p',track.album),v11btn('Save this song',()=>save(track.id)));
+          choices.append(row);
+        }
+      }catch(error){if(dialog.open&&ticket===version)status.textContent=error.message;}
+      finally{search.disabled=false;}
     };
-    const change=async value=>{
-      try{await gameAudio(game.value,result.value,value);file.value='';await refresh();}
-      catch(error){status.textContent=error.message;}
-    };
-    const update=()=>refresh().catch(error=>{status.textContent=error.message;});
-    game.onchange=result.onchange=update;
-    dialog.append(v11node('p','Uploaded MP3s play on this device and are saved in this browser.'),
-      rduSuggestionLabel('Game',game),rduSuggestionLabel('Result',result),rduSuggestionLabel('Upload MP3',file),
-      v11btn('Save Game Song',()=>{
-        const audio=file.files[0];
-        if(!audio||!/\.mp3$/i.test(audio.name)||audio.size>15000000){status.textContent='Choose an MP3 under 15 MB.';return;}
-        return change(audio);
-      }),v11btn('Remove Game Song',()=>change(null)));
+    game.onchange=result.onchange=refresh;
+    dialog.append(rduSuggestionLabel('Game',game),rduSuggestionLabel('Result',result),
+      form,choices,v11btn('Remove Game Song',()=>save(null)));
     await refresh();
   }catch(error){status.textContent=error.message;}
 }
+function rduOpenMusicTools(){
+  if(w9role!=='Admin')return;
+  const {dialog}=rduVictoryDialog('Music');
+  dialog.querySelector('button').setAttribute('aria-label','Close Music');
+  const choices=w9el('div',undefined,'tiles');
+  for(const [label,icon,open] of [
+    ['Song Requests','♫',()=>rduSongRequestDialog(true)],
+    ['Spotify Music','▶',rduOpenSpotifyMusicBoard],
+    ['Game Songs','♪',rduEditGameSongs]
+  ])choices.append(v103tile(['',icon,label],()=>{dialog.close();void open();}));
+  dialog.append(choices);
+  dialog.showModal();
+}
+
 function rduVictoryDialog(title){
   const dialog=v11node('dialog',undefined,'v102dialog');
   const titleNode=v11node('h2',title);
@@ -3297,15 +3342,16 @@ function rduVictoryDialog(title){
   dialog.onclose=()=>dialog.remove();
   return {dialog,status};
 }
-function rduEditVictorySong(){
-  const {dialog,status}=rduVictoryDialog('Victory Song');
+function rduEditVictorySong(member){
+  const target=member?.memberID?{targetMemberID:member.memberID}:{};
+  const {dialog,status}=rduVictoryDialog(target.targetMemberID?'Victory Song for '+member.displayName:'Victory Song');
   const current=v11node('p'),results=v11node('div'),form=v11node('form'),query=v11node('input');
   query.type='search';query.required=true;query.maxLength=100;query.placeholder='Song or artist';
   const search=v11node('button','Search Spotify');
   form.append(rduSuggestionLabel('Song or artist',query),search);
   const save=async id=>{
     try{
-      const {song}=await w9api('victorySongs',{operation:'save',id});
+      const {song}=await w9api('victorySongs',{operation:'save',id,...target});
       current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
       status.textContent=song?'Victory song saved.':'Victory song removed.';
       results.replaceChildren();
@@ -3326,45 +3372,55 @@ function rduEditVictorySong(){
   };
   dialog.append(current,form,results,v11btn('Remove Victory Song',()=>save(null)));
   dialog.showModal();
-  w9api('victorySongs',{operation:'profile'}).then(({song})=>{
+  w9api('victorySongs',{operation:'profile',...target}).then(({song})=>{
     current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
   }).catch(error=>{status.textContent=error.message;});
 }
-async function rduPlaySubmittedVictorySong(sessionID,requestID,feedback){
-  try{
-    const {song,gameID,outcome}=await w9api('victorySongs',{operation:'submissionOffer',sessionID,requestID});
-    const file=gameID?await import('./victory-game-audio.mjs').then(({gameAudio})=>gameAudio(gameID,outcome)).catch(()=>null):null;
-    if(!song&&!file){feedback.textContent='No Victory Song is available for this result.';return;}
-    const {dialog,status}=rduVictoryDialog('Victory Song');
-    status.textContent='Submitted for President approval.';
-    let audio,url;
-    const stopLocal=()=>{audio?.pause();if(url)URL.revokeObjectURL(url);audio=url=undefined;};
-    dialog.addEventListener('close',stopLocal,{once:true});
-    const play=v11btn(file?(outcome==='Loss'?'Play Game Loss Song':'Play Game Victory Song'):'Play '+song.name+'’s Victory Song',async()=>{
-      play.disabled=true;
-      try{
-        if(file){
-          url=URL.createObjectURL(file);audio=new Audio(url);await audio.play();
-        }else await w9api('victorySongs',{operation:'play',sessionID});
-        status.textContent=file?'Playing on this device.':'Spotify accepted playback on Game Night Dot.';
-        stop.disabled=false;
-      }catch(error){stopLocal();status.textContent=error.message;play.disabled=false;}
-    });
-    const stop=v11btn('Stop',async()=>{
-      stop.disabled=true;
-      try{
-        if(file)stopLocal();
-        else await w9api('victorySongs',{operation:'stop',sessionID});
-        status.textContent='Playback stopped.';
-      }catch(error){status.textContent=error.message;stop.disabled=false;}
-    });
+function rduAttachSubmittedVictorySong(dialog,done,sessionID,requestID){
+  const status=v11node('p');
+  status.setAttribute('role','status');
+  let song;
+  let playing=false;
+  const play=v11btn('Play Victory Song',async()=>{
+    play.disabled=true;
+    status.textContent='Finding the Victory Song…';
+    try{
+      if(!song){
+        ({song}=await w9api('victorySongs',{operation:'submissionOffer',sessionID,requestID}));
+        if(!song){
+          status.textContent='No Victory Song is available for this result.';
+          play.hidden=true;
+          return;
+        }
+      }
+      status.textContent='Starting '+song.title+' on Game Night Dot…';
+      await w9api('victorySongs',{operation:'play',sessionID});
+      playing=true;
+      status.textContent='Spotify accepted playback: '+song.title+' — '+song.artist;
+      play.hidden=true;
+      stop.hidden=false;
+    }catch(error){
+      status.textContent=error.message;
+    }finally{play.disabled=false;}
+  });
+  const stop=v11btn('Stop Victory Song',async()=>{
+    if(!playing)return;
     stop.disabled=true;
-    dialog.append(v11node('p',file?file.name:song.title+' — '+song.artist),play,stop);
-    dialog.showModal();
-    feedback.textContent='Victory Song selected.';
-    play.click();
-  }catch(error){feedback.textContent='Victory Song unavailable. '+error.message;}
+    try{
+      await w9api('victorySongs',{operation:'stop',sessionID});
+      playing=false;
+      stop.hidden=true;
+      status.textContent='Playback stopped.';
+    }catch(error){status.textContent=error.message;}
+    finally{stop.disabled=false;}
+  });
+  stop.hidden=true;
+  dialog.insertBefore(status,done);
+  dialog.insertBefore(play,done);
+  dialog.insertBefore(stop,done);
+  play.click();
 }
+
 const rdu143Requests=v11node('section');
 const rdu143RequestDetails=v11details('Name and title changes');
 rdu143RequestDetails.append(rdu143Requests);
@@ -4809,31 +4865,20 @@ v112form.onsubmit = function(event) {
     edit.disabled=submit.disabled=true;
     feedback.textContent='Submitting results…';
     try {
-      const save=rduCommitReviewedPlay.call(v112form,event);
+      let receipt;
+      const save=rduCommitReviewedPlay.call(v112form,event,result=>{receipt=result;});
       if(!save)throw Error('This session is no longer editable. Reopen the session to check its status.');
       await save;
       const notice=$('pageNotice').textContent;
-      if (v101session===session.id) {
+      if (!receipt) {
         feedback.textContent=notice==='Ready.'?'Results were not submitted. Check the form and try again.':notice;
         submit.disabled=false;
         return;
       }
-      feedback.textContent=notice||'Results submitted.';
+      feedback.textContent=receipt.pending?'Submitted for President approval.':notice||'Results submitted.';
       edit.textContent='Done';
       submit.hidden=true;
-      if(notice==='Submitted for President approval.'){
-        const musicStatus=v11node('p');
-        musicStatus.setAttribute('role','status');
-        const playSong=v11btn('Play Victory Song',async()=>{
-          playSong.disabled=true;
-          musicStatus.textContent='Finding the winner’s Victory Song…';
-          try{await rduPlaySubmittedVictorySong(session.id,requestID,musicStatus);}
-          finally{playSong.disabled=false;}
-        });
-        dialog.insertBefore(playSong,edit);
-        dialog.insertBefore(musicStatus,edit);
-        playSong.click();
-      }
+      if(receipt.pending===true)rduAttachSubmittedVictorySong(dialog,edit,session.id,requestID);
     } catch(error) {
       feedback.textContent=error.message;
       submit.disabled=false;
@@ -5636,14 +5681,14 @@ function rduOpenSpotifyMusicBoard(){
   dialog.showModal();
   void run('musicStatus');
 }
-adminTiles.append(v103tile(['','♫','Spotify Music'],rduOpenSpotifyMusicBoard));
+adminTiles.append(v103tile(['','♫','Music'],rduOpenMusicTools));
 
 const rduAdminOrder = [
-  ['Manage Members','👥'], ['Manage Attendance','✓'], ['Game Log Manager','▤'], ['Song Requests','♫'],
-  ['Control Room','◈'], ['Expected Arrivals','◷'], ['Manage Events','▦'], ['Spotify Music','♫'],
+  ['Manage Members','👥'], ['Manage Attendance','✓'], ['Game Log Manager','▤'], ['Music','♫'],
+  ['Control Room','◈'], ['Expected Arrivals','◷'], ['Manage Events','▦'],
   ['Website Settings','⚙'], ['Manage Achievements','★'], ['Game Library','▥'],
   ['Leaderboard artwork','🏆'], ['Test Player','♟'], ['Feature Requests and Suggestions','💬'],
-  ['Game Champions','🏅'], ['Game Songs','♫'], ['Default Achievement Artwork','★'],
+  ['Game Champions','🏅'], ['Default Achievement Artwork','★'],
   ['Game Cover Artwork','▧'], ['Push Notifications','🔔']
 ];
 const rduAdminIcons = new Map(rduAdminOrder);
@@ -5651,7 +5696,7 @@ const rduAdminTiles = [...adminTiles.children];
 const rduAdminLabel = tile => (tile.querySelector(':scope > div')?.textContent || tile.textContent).trim();
 for (const tile of rduAdminTiles) {
   const label = rduAdminLabel(tile);
-  if (label === 'RDU Quest Preview') {
+  if (['RDU Quest Preview','Song Requests','Game Songs'].includes(label)) {
     tile.remove();
     continue;
   }
