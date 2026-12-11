@@ -1718,6 +1718,14 @@ function rduStandingsLabel(kind,start){
   const names={'03':'Spring','06':'Summer','09':'Fall','12':'Winter'};
   return (names[start.slice(5,7)]||'Season')+' '+year;
 }
+function rduStandingsDateRange(kind,period){
+  const format=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  const start=new Date(period.start+'T00:00:00Z');
+  if(kind==='all-time')return 'Since '+format.format(start);
+  const lastDay=new Date(period.end+'T00:00:00Z');
+  lastDay.setUTCDate(lastDay.getUTCDate()-1);
+  return format.format(start)+' – '+format.format(lastDay);
+}
 function rduCompletedStandings(kind,currentStart){
   const first=kind==='season'?'2026-09-01':'2026-01-01';
   const cursor=new Date(first+'T00:00:00Z');
@@ -1823,13 +1831,15 @@ v101leaders=async function(){
       const r=await w9api('leaderV101',archiveDate?{period,date:archiveDate}:{period});
       if(ticket!==request || !rows.isConnected)return;
       activeRows=r.rows;
-      periodText.textContent=period==='all-time'?'Since November 28, 2026':rduStandingsLabel(period,r.period.start);
+      const periodName=period==='all-time'?'':rduStandingsLabel(period,r.period.start);
+      const dateRange=rduStandingsDateRange(period,r.period);
+      periodText.textContent=periodName?periodName+' · '+dateRange:dateRange;
       if(period!=='all-time'&&!archiveDate){
         const type=period==='season'?'season':'year';
         const completed=rduCompletedStandings(period,r.period.start);
         archiveHeading.textContent='Select '+type;
         archive.setAttribute('aria-label','Select '+type);
-        archive.replaceChildren(new Option('Current '+type+' · '+periodText.textContent,''));
+        archive.replaceChildren(new Option('Current '+type+' · '+periodName,''));
         for(const choice of completed)archive.add(new Option(choice.label,choice.date));
         archive.disabled=completed.length===0;
       }
