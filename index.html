@@ -2455,7 +2455,25 @@ function rduSongRequestDialog(president){
     await draw();
   })().catch(error=>{status.textContent=error.message;});
 }
-adminTiles.append(v11btn('Control Room',async()=>{if(w9role!=='Admin')return;const {openControlRoom}=await import('./control-room.mjs?v=shared');if(w9role==='Admin')openControlRoom(auth.currentUser.uid);}));
+adminTiles.append(v11btn('Control Room',async()=>{
+  const user=auth.currentUser;
+  if(w9role!=='Admin'||!user)return;
+  const {openControlRoom}=await import('./control-room.mjs?v=study-on');
+  if(w9role!=='Admin'||auth.currentUser!==user)return;
+  openControlRoom(user.uid,async()=>{
+    if(w9role!=='Admin'||auth.currentUser!==user)throw Error('Sign in as President to use Study On.');
+    const token=await user.getIdToken();
+    if(w9role!=='Admin'||auth.currentUser!==user)throw Error('Sign in as President to use Study On.');
+    const response=await fetch("https://rdu-study-preview-6scy3pgqwa-uc.a.run.app/study",{
+      method:'POST',headers:{Authorization:'Bearer '+token,'X-RDU-Request':crypto.randomUUID()},
+      signal:AbortSignal.timeout(16000)
+    });
+    if(response.status===403)throw Error('President access required.');
+    const message=await response.text();
+    if(!response.ok)throw Error(message||'Study On is temporarily unavailable.');
+    return message;
+  });
+}));
 adminTiles.append(v11btn('Song Requests',()=>{if(w9role==='Admin')rduSongRequestDialog(true);}));
 v111support=async function(){
   await rduPriorSupport();

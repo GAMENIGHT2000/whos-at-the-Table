@@ -1,4 +1,4 @@
-export function openControlRoom(owner) {
+export function openControlRoom(owner,runStudyOn) {
   const dialog=document.createElement('dialog');
   dialog.className='v103dialog v13dialog';
   const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
@@ -64,8 +64,19 @@ export function openControlRoom(owner) {
   editor.append(label,kind,value,element('button','Save Control'),button('Cancel',()=>{editor.hidden=true;}));
   function draw() {
     list.replaceChildren();
-    if(!controls.length)list.append(element('p','Add an Alexa command or routine to get started.'));
-    for(const control of controls){
+    if(runStudyOn){
+      const studyOn=button('Study On',async()=>{
+        studyOn.disabled=true;
+        status.textContent='Sending Study On…';
+        try{status.textContent=await runStudyOn();}
+        catch(error){status.textContent=error.name==='TypeError'||error.name==='TimeoutError'?'Could not confirm Study On. Check the lights before trying again.':error.message;}
+        finally{studyOn.disabled=false;}
+      });
+      list.append(studyOn);
+    }
+    const visibleControls=runStudyOn?controls.filter(control=>control.label.trim().toLowerCase()!=='study on'):controls;
+    if(!runStudyOn&&!visibleControls.length)list.append(element('p','Add an Alexa command or routine to get started.'));
+    for(const control of visibleControls){
       const row=element('div');
       row.append(button(control.label,()=>send(control)),
         button('Edit '+control.label,()=>edit(control)),
