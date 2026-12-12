@@ -1,4 +1,92 @@
-export function openControlRoom(owner,runStudyOn) {
+function mountCloudRoutines(root,{request,fallback}){
+  const node=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text??''});
+  const button=(text,action)=>Object.assign(node('button',text),{type:'button',onclick:action});
+  const quick=node('div');
+  const manage=node('details');
+  const controls=node('div');
+  const notice=node('p');
+  notice.setAttribute('role','status');
+  let saved;
+  let busy=false;
+  manage.append(node('summary','Manage Routines'),controls);
+  root.append(quick,manage,notice);
+  const message=error=>error.name==='TypeError'||error.name==='TimeoutError'
+    ?'Could not confirm the request. Check the room before retrying.':error.message;
+  function run(label,invoke){
+    return button(label,async()=>{
+      if(busy)return;
+      busy=true;
+      notice.textContent='Sending '+label+'…';
+      try{notice.textContent=await invoke();}
+      catch(error){notice.textContent=message(error);}
+      finally{busy=false;}
+    });
+  }
+  async function change(buttons){
+    if(busy)return;
+    busy=true;
+    notice.textContent='Saving routines…';
+    try{
+      const result=await request('save',{generation:saved.generation,buttons});
+      saved={...saved,...result};
+      draw();
+      notice.textContent='Routines saved.';
+    }catch(error){notice.textContent=message(error);}
+    finally{busy=false;}
+  }
+  async function load(){
+    if(busy)return;
+    busy=true;
+    notice.textContent='Loading Voice Monkey routines…';
+    try{saved=await request('list');draw();notice.textContent='';}
+    catch(error){notice.textContent=message(error);}
+    finally{busy=false;}
+  }
+  function draw(){
+    quick.replaceChildren();
+    controls.replaceChildren(button('Refresh triggers',load));
+    if(!saved){
+      quick.append(run('Study On',fallback));
+      return;
+    }
+    const {buttons,triggers}=saved;
+    for(const [index,item] of buttons.entries()){
+      quick.append(run(item.label,()=>request('run',{id:item.id})));
+      const row=node('div');
+      const name=Object.assign(node('input'),{value:item.label,maxLength:48});
+      name.setAttribute('aria-label','Name for '+item.label);
+      const move=step=>{
+        const next=buttons.slice(), target=index+step;
+        [next[index],next[target]]=[next[target],next[index]];
+        return change(next);
+      };
+      const up=button('Move '+item.label+' up',()=>move(-1));
+      const down=button('Move '+item.label+' down',()=>move(1));
+      up.disabled=index===0;
+      down.disabled=index===buttons.length-1;
+      row.append(name,button('Rename',()=>change(buttons.map(entry=>entry===item?{...entry,label:name.value}:entry))),
+        up,down,button('Remove '+item.label,()=>change(buttons.filter(entry=>entry!==item))));
+      controls.append(row);
+    }
+    const available=triggers.filter(trigger=>!buttons.some(item=>item.id===trigger.id));
+    if(!available.length){
+      controls.append(node('p','Create a trigger in Voice Monkey, then refresh triggers here.'));
+      return;
+    }
+    const select=node('select');
+    select.setAttribute('aria-label','Voice Monkey routine');
+    for(const trigger of available)select.add(new Option(trigger.name,trigger.id));
+    const label=Object.assign(node('input'),{placeholder:'Button name',maxLength:48});
+    label.setAttribute('aria-label','New routine button name');
+    controls.append(select,label,button('Add Routine',()=>change([...buttons,{
+      id:select.value,label:label.value.trim()||select.selectedOptions[0].textContent
+    }])));
+  }
+  draw();
+  void load();
+}
+
+export function openControlRoom(owner,runStudyOn,manageRoutines) {
   const dialog=document.createElement('dialog');
   dialog.className='v103dialog v13dialog';
   const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
@@ -64,7 +152,7 @@ export function openControlRoom(owner,runStudyOn) {
   editor.append(label,kind,value,element('button','Save Control'),button('Cancel',()=>{editor.hidden=true;}));
   function draw() {
     list.replaceChildren();
-    if(runStudyOn){
+    if(runStudyOn&&!manageRoutines){
       const studyOn=button('Study On',async()=>{
         studyOn.disabled=true;
         status.textContent='Sending Study On…';
@@ -105,7 +193,9 @@ export function openControlRoom(owner,runStudyOn) {
     form.remove();
     status.textContent='The local command tab shows whether Home Assistant accepted the command.';
   }
-  dialog.append(close,element('h2','Control Room'),shared,list,button('Add Control',()=>edit()),editor,setup,pairingLabel,status);
+  const cloud=element('section');
+  if(manageRoutines)mountCloudRoutines(cloud,{request:manageRoutines,fallback:runStudyOn});
+  dialog.append(close,element('h2','Control Room'),cloud,shared,list,button('Add Control',()=>edit()),editor,setup,pairingLabel,status);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   draw();
   document.body.append(dialog);
