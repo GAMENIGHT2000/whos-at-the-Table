@@ -5184,7 +5184,7 @@ v111firstBtn.onclick = async () => {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=fresh-log');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=score-sheet-victory');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
@@ -5198,6 +5198,9 @@ v111firstBtn.onclick = async () => {
       first:() => { v111first.open = true; v111first.hidden = false; v111first.scrollIntoView({block:'nearest'}); },
       games:v11library,
       savedMessage:'Submitted for President approval.',
+      onScoresSubmitted: (content,{sessionID,requestID}) => {
+        if(rduPlayerAidRole() && auth.currentUser?.uid===uid)rduAttachSubmittedVictorySong(content,null,sessionID,requestID);
+      },
       saveResults:async (entry, players) => {
         const assertOwner = () => {
           if (!rduPlayerAidRole() || auth.currentUser.uid !== uid) throw Error('Sign in again to save scores.');
@@ -5208,10 +5211,11 @@ v111firstBtn.onclick = async () => {
         });
         assertOwner();
         if (!session?.id) throw Error('Could not open the score sheet session. Retry to save.');
-        await w9api('saveV101',{
+        const receipt=await w9api('saveV101',{
           sessionID:session.id,requestID:entry.requestID,mode:'Competitive',order:entry.order,
           players:players.map((player,index) => ({id:player.id,score:entry.scores[index]})),expansions:[],...(entry.teachers?.length ? {teachers:entry.teachers} : {})
         });
+        return receipt.pending===true?{sessionID:session.id,requestID:entry.requestID}:null;
       },
       log:() => w9show('log')
     });

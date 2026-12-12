@@ -1,6 +1,6 @@
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -370,8 +370,9 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
       controls.querySelectorAll('button').forEach(node => { node.disabled = true; });
       for (const node of content.querySelectorAll('button')) node.disabled = true;
       status.textContent = 'Saving scores…';
+      let receipt;
       try {
-        await saveResults(pending, draft.players);
+        receipt = await saveResults(pending, draft.players);
         draft.submitted = true;
         if (saveSheet(draft)) {
           drafts();
@@ -381,6 +382,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
         review(draft, pending, pending.scores);
         status.textContent = error.message;
       } finally { saving = false; }
+      if (receipt && dialog.open) onScoresSubmitted?.(content, receipt);
     });
   }
   dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
