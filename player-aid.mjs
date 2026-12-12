@@ -60,14 +60,14 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     } catch {}
   };
   const soundboard = createSoundboard({owner,editor:soundboardEditor,el,button,content,status});
-  const screen = title => {
+  const screen = (title,showHome=true) => {
     soundboard.leave();
     clearInterval(tick);
     heading.textContent = title;
     status.textContent = '';
     content.replaceChildren();
     controls.replaceChildren();
-    if (title !== 'Player Aid') button('Player Aid', home, controls);
+    if (showHome && title !== 'Player Aid') button('Player Aid', home, controls);
     button('Close', () => dialog.close(), controls);
   };
   function home() {
@@ -76,7 +76,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     grid.className = 'aid-grid aid-tool-grid';
     content.append(grid);
     for (const [icon, label, open] of [
-      ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first], ['🧮', 'Score Sheets', drafts],
+      ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first], ['🧮', 'Score Sheets', scoreSheetStart],
       ['➕', 'Tracker', tracker], ['✋', 'I Passed!', passed], ['⏱', 'Turn Timer', timer],
       ['🔊', 'Soundboard', () => { screen('Soundboard'); void soundboard.show(); }]
     ]) {
@@ -95,8 +95,8 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     });
     mute.setAttribute('aria-pressed', String(!read('muted', false)));
   }
-  async function pick(next, initial = []) {
-    screen('Select players in seating order');
+  async function pick(next, initial = [], showHome=true) {
+    screen('Select players in seating order',showHome);
     const panel = el('div');
     content.append(panel);
     panel.textContent = 'Loading players…';
@@ -295,11 +295,15 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
       }, row).disabled = !!draft.pending;
     }
     if (saved.some(item => item.submitted)) button('Logged Games', loggedGames);
-    button('New score sheet', () => pick(players => {
-      const draft = {id:crypto.randomUUID(), name:'Sheet · ' + players.map(player => player.name).join(', '), players, rows:rows(players)};
-      write('sheets', [...read('sheets', []), draft]);
+    button('Back to Score Sheets',scoreSheetStart);
+  }
+  function scoreSheetStart(){
+    screen('Score Sheets',false);
+    button('New Score Sheet',()=>pick(players=>{
+      const draft={id:crypto.randomUUID(),name:'Sheet · '+players.map(player=>player.name).join(', '),players,rows:rows(players)};
+      write('sheets',[...read('sheets',[]),draft]);
       sheet(draft);
-    }));
+    },[],false));
   }
   function loggedGames() {
     screen('Logged Games');
@@ -375,7 +379,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
         receipt = await saveResults(pending, draft.players);
         draft.submitted = true;
         if (saveSheet(draft)) {
-          drafts();
+          scoreSheetStart();
           status.textContent = savedMessage || 'Game results saved.';
         }
       } catch (error) {

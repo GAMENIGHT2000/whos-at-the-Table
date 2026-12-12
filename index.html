@@ -5194,7 +5194,7 @@ v111firstBtn.onclick = async () => {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=score-sheet-victory');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=score-sheet-simple');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
