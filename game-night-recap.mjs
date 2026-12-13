@@ -1,3 +1,4 @@
+const art=name=>new URL('./recap-art/'+name+'.png',import.meta.url).href;
 const styles=`
 :host{color-scheme:dark;font-family:system-ui,sans-serif;color:#fff2db;background:#100e18;--gold:#ffd584}
 *{box-sizing:border-box}
@@ -42,7 +43,19 @@ dialog::backdrop{background:#08060bc9}
 main{margin:0 auto;width:100%}
 header{position:sticky;top:0;z-index:1;background:#100e18}
 .stage{min-height:clamp(21rem,62vh,34rem)}
-@media(max-width:430px){.players{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stage[data-theme]{position:relative;isolation:isolate;min-height:clamp(27rem,68vh,39rem);background:#191323}
+.stage[data-theme]::before{content:'';position:absolute;inset:0;z-index:-2;background-image:linear-gradient(180deg,#110e1a70,#110e1a32 48%,#110e1aea),var(--scene-art);background-size:cover;background-position:center}
+.stage[data-theme=tower]::before{background-position:center 35%}
+.stage[data-theme] .scene{align-self:end;padding:.55rem;border-radius:.8rem;background:#151120b5}
+.stage[data-theme] .scene h1{text-shadow:0 2px 14px #000}
+.player img.medal{height:1.8rem;width:1.8rem;margin:.25rem auto 0;transform:none}
+.result-banner{width:min(12rem,64%);height:auto;max-height:4.4rem;object-fit:contain;margin:.2rem auto;display:block}
+.fx{position:absolute;pointer-events:none;z-index:-1;object-fit:contain}
+.fx-lightning{right:1%;top:5%;width:72%;height:48%;opacity:.3;animation:storm 3.8s ease-in-out both}
+.fx-fog{bottom:7%;left:0;width:100%;height:26%;opacity:.37;animation:mist 6s ease-in-out both}
+@keyframes storm{0%{opacity:.12}45%{opacity:.64}100%{opacity:.3}}
+@keyframes mist{from{transform:translateX(-6%)}to{transform:translateX(5%)}}
+@media(max-width:430px){.players{grid-template-columns:repeat(3,minmax(0,1fr))}.stage[data-theme]{padding:.55rem}}
 `;
 const markup=`<dialog aria-label="Game Night Recap">
 <main>
@@ -66,6 +79,7 @@ export function openGameNightRecap(recap,meepleImage){
   document.body.append(host);
   const games=recap.games;
   const scene=shadow.getElementById('scene');
+  const stage=scene.parentElement;
   const play=shadow.getElementById('play');
   const back=shadow.getElementById('back');
   const next=shadow.getElementById('next');
@@ -131,10 +145,22 @@ export function openGameNightRecap(recap,meepleImage){
       for(const {player,badge} of cards)if(player.score!==null)badge.textContent=Math.round(Number(player.score)*portion)+' pts';
       if(portion<1){requestAnimationFrame(count);return;}
       status.textContent=textFor(game);
+      if(stage.dataset.theme==='tower'&&game.mode==='Everybody Won'){
+        const banner=add(scene,'img','','result-banner');
+        banner.alt='';
+        banner.src=art('team-victory');
+        status.after(banner);
+      }
       for(const {player,card,badge} of cards){
         const place=game.mode==='Competitive'?(player.place??(player.score===null?0:ranked.indexOf(Number(player.score))+1)):0;
         if(place>=1&&place<=3){
-          card.classList.add(['gold','silver','bronze'][place-1]);
+          const medal=['gold','silver','bronze'][place-1];
+          card.classList.add(medal);
+          if(stage.dataset.theme==='harbor'){
+            const image=add(card,'img','','medal');
+            image.alt='';
+            image.src=art(medal);
+          }
           badge.textContent=[player.score!==null?player.score+' pts':'',['1st','2nd','3rd'][place-1]].filter(Boolean).join(' · ');
         }
         if(player.winner){
@@ -150,6 +176,21 @@ export function openGameNightRecap(recap,meepleImage){
     const version=++renderVersion;
     clearTimeout(revealTimer);
     scene.replaceChildren();
+    for(const effect of stage.querySelectorAll('.fx'))effect.remove();
+    delete stage.dataset.theme;
+    stage.style.removeProperty('--scene-art');
+    if(game?.title==='Container'||game?.title==='Return to Dark Tower'){
+      const theme=game.title==='Container'?'harbor':'tower';
+      stage.dataset.theme=theme;
+      stage.style.setProperty('--scene-art','url("'+art(theme==='harbor'?'harbor':'dark-tower')+'")');
+      if(theme==='tower'){
+        for(const effect of ['lightning','fog']){
+          const image=add(stage,'img','','fx fx-'+effect);
+          image.alt='';
+          image.src=art(effect);
+        }
+      }
+    }
     scene.classList.remove('scene');
     void scene.offsetWidth;
     scene.classList.add('scene');

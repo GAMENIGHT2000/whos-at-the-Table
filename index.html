@@ -5026,7 +5026,7 @@ async function rduRenderRecapAlert(root){
     const play=v11btn('Play Recap',async()=>{
       play.disabled=true;
       try{
-        const {openGameNightRecap}=await import('./game-night-recap.mjs');
+        const {openGameNightRecap}=await import('./game-night-recap.mjs?v=artwork');
         if(epoch===w9epoch&&root.isConnected)openGameNightRecap(recap,v11meeple);
       }catch(error){status.textContent='Could not open the recap. Try again.';}
       finally{play.disabled=false;}
