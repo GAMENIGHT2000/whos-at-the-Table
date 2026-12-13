@@ -1298,9 +1298,8 @@ showAvatar=function(value){
   rdu143StoredPhoto=value||'';
   rdu143RenderProfileAvatar();
 };
-function rduMeeplePicker(onPick, optional=false) {
-  const details = v11node('details',undefined,'rduMeeplePicker');
-  const summary = v11node('summary',optional?'Choose a meeple (optional)':'Meeples');
+function rduMeeplePicker(onPick) {
+  const root = v11node('div',undefined,'rduMeeplePicker');
   const label = v11node('label','Collection ');
   const group = v11node('select');
   group.add(new Option('All collections',''));
@@ -1330,7 +1329,6 @@ function rduMeeplePicker(onPick, optional=false) {
   }
   function render() {
     grid.replaceChildren();
-    if (!details.open) return;
     const access=rdu143MeepleAccessState;
     const unlockedIds=new Set(access?.unlocked||[]);
     const illustrated=access&&group.value!=='standard'
@@ -1353,18 +1351,17 @@ function rduMeeplePicker(onPick, optional=false) {
     sync(value);
   }
   group.onchange=filter.onchange=search.oninput=render;
-  details.ontoggle=async()=>{
+  async function refresh(){
+    if(!w9role)return;
     render();
-    if(!details.open||!w9role)return;
     const epoch=w9epoch;
     try{
       const result=await w9api('rdu143Meeples',{operation:'catalog'});
       if(epoch===w9epoch){rdu143MeepleAccessState=result;render();}
     }catch(error){if(epoch===w9epoch)selected.textContent=error.message;}
-  };
-  details.append(summary,label,search,filter,selected,grid);
-  if(optional) details.append(v11btn('Use the default',()=>{onPick('');sync('');}));
-  return {details,sync};
+  }
+  root.append(label,search,filter,selected,grid);
+  return {root,sync,refresh};
 }
 const rduMeepleProfile = rduMeeplePicker(choice=>{
   v11chosen=choice;
@@ -1482,19 +1479,69 @@ function v111index(){
 v111awardSearch.oninput=v111index;const v111oldAwardEdit=$('awardEdit').onchange;$('awardEdit').onchange=()=>{v111oldAwardEdit();const icon=$('awardIcon').value;v111awardPic.removeAttribute('src');if(icon.startsWith('asset:'))w9api('awardArtworkV111',{assetID:icon.slice(6)}).then(r=>v111awardPic.src=r.data).catch(()=>{});else if(/^https:\/\//.test(icon))v111awardPic.src=icon;};
 const v111loadAwards=$('adminAwardLoad').onclick;$('adminAwardLoad').onclick=()=>{v111loadAwards();};const v111api=w9api;w9api=async function(a,f={}){const r=await v111api(a,f);if(a==='adminAchievements')setTimeout(v111index,0);if(/^(flagV103|addGame|updateGame|removeGame|bulkAddGames|importBGG|markPlayed)$/.test(a)){for(const [key,d] of v111drafts)if(!d.changes.size)v111drafts.delete(key);}if(a==='adminSaveAchievement'){w9awardsCache=[];setTimeout(()=>$('adminAwardLoad').click(),400);}return r;};
 const awardSection=$('awardForm').closest('.v103adminSection');const awardTile=[...adminTiles.children].find(x=>x.textContent.includes('Manage Achievements'));if(awardTile){const orig=awardTile.onclick;awardTile.onclick=()=>{orig();$('adminAwardLoad').click();};}
-function v111awardPopup(a,claim=false,preview=false,locked=false){if(claim&&v103awardDialog)return;const d=v11node('dialog',undefined,'v103dialog v111burst'),inner=v11node('div',undefined,'v111burstInner');const epoch=w9epoch,noticeID=a.noticeID||a.id;let claimed=false;if(claim)v103awardDialog=d;inner.append(v104token(a),v11node('h2',locked?'ACHIEVEMENT IN PROGRESS':a.levelUp?'ACHIEVEMENT LEVEL UP!':a.hidden?'NEW HIDDEN ACHIEVEMENT!':'NEW ACHIEVEMENT!'),v11node('h3',(a.name||'Achievement')+(a.level?' · Level '+a.level:'')),v11node('p',a.description||''));if(!locked)inner.append(v11node('h3','REWARD?'),v11node('p',a.reward||v104Reward));if(!locked&&a.meepleRewards?.length){const rewards=v11node('div');rewards.append(v11node('h3','Meeples unlocked'));for(const id of a.meepleRewards){if(!rduMeepleOptions.has(id))continue;const img=v11img({color:id});img.alt=rduMeepleOptions.get(id);rewards.append(img);}inner.append(rewards);}if(locked)inner.append(v11node('p',`${a.value||0} / ${a.target||1}`));d.append(inner);const b=v11btn(claim?'Claim My Badge!':'Close',async()=>{if(!claim){d.close();return;}b.disabled=true;try{await w9api('ackAwardV103',{achievementID:noticeID});claimed=true;d.close();}catch(e){b.disabled=false;b.textContent='Try again';}},true);d.append(b);if(claim)d.append(v11btn('Mute pop-ups for now',async()=>{try{await w9api('saveMemberStateV111',{muteAwards:true});v111mute=true;d.close();}catch(e){b.textContent=e.message;}}));d.addEventListener('cancel',e=>{if(claim)e.preventDefault();});d.addEventListener('close',()=>{d.remove();if(claim){
-      if(v103awardDialog===d)v103awardDialog=null;
-      if(epoch!==w9epoch)return;
-      if(claimed){
-        v111pendingAwards=v111pendingAwards.filter(item=>(item.noticeID||item.id)!==noticeID);
-        const next=v111pendingAwards[0];
-        if(next&&!v111mute&&!document.querySelector('dialog[open]')){
-          v111awardPopup({...next,...next.original},true);
-          return;
+function v111awardPopup(award,claim=false,preview=false,locked=false){
+  if(claim&&v103awardDialog)return;
+  const dialog=v11node('dialog',undefined,'v103dialog v111burst');
+  const inner=v11node('div',undefined,'v111burstInner'),epoch=w9epoch;
+  const claimed=new Set();
+  if(claim)v103awardDialog=dialog;
+  function render(a){
+    const noticeID=a.noticeID||a.id;
+    inner.replaceChildren(v104token(a),
+      v11node('h2',locked?'ACHIEVEMENT IN PROGRESS':a.levelUp?'ACHIEVEMENT LEVEL UP!':a.hidden?'NEW HIDDEN ACHIEVEMENT!':'NEW ACHIEVEMENT!'),
+      v11node('h3',(a.name||'Achievement')+(a.level?' · Level '+a.level:'')),v11node('p',a.description||''));
+    if(locked)inner.append(v11node('p',`${a.value||0} / ${a.target||1}`));
+    else{
+      inner.append(v11node('h3','REWARD?'),v11node('p',a.reward||v104Reward));
+      if(a.meepleRewards?.length){
+        const rewards=v11node('div');
+        rewards.append(v11node('h3','Meeples unlocked'));
+        for(const id of a.meepleRewards){
+          if(!rduMeepleOptions.has(id))continue;
+          const img=v11img({color:id});
+          img.alt=rduMeepleOptions.get(id);
+          rewards.append(img);
         }
+        inner.append(rewards);
       }
-      v103awardCheck(w9page==='achievements'||w9page==='profile'&&rdu143SelectedTab==='My Achievements');
-    }});document.body.append(d);d.showModal();}
+    }
+    const status=v11node('p');status.setAttribute('role','status');
+    const save=v11btn(claim?'Claim My Badge!':'Close',async()=>{
+      if(!claim){dialog.close();return;}
+      await act(async()=>{
+        await w9api('ackAwardV103',{achievementID:noticeID});
+        if(epoch!==w9epoch){dialog.close();return;}
+        claimed.add(noticeID);
+        v111pendingAwards=v111pendingAwards.filter(item=>!claimed.has(item.noticeID||item.id));
+        const next=v111pendingAwards[0];
+        if(next&&!v111mute){render({...next,...next.original});dialog.querySelector('button').focus();}
+        else dialog.close();
+      });
+    },true);
+    const mute=v11btn('Mute pop-ups for now',()=>act(async()=>{
+      await w9api('saveMemberStateV111',{muteAwards:true});
+      if(epoch===w9epoch)v111mute=true;
+      dialog.close();
+    }));
+    async function act(action){
+      save.disabled=mute.disabled=true;
+      status.textContent='';
+      try{await action();}
+      catch(error){status.textContent=error.message;save.disabled=mute.disabled=false;}
+    }
+    dialog.replaceChildren(inner,save,...(claim?[mute,status]:[]));
+  }
+  dialog.addEventListener('cancel',event=>{if(claim)event.preventDefault();});
+  dialog.addEventListener('close',()=>{
+    dialog.remove();
+    if(!claim)return;
+    if(v103awardDialog===dialog)v103awardDialog=null;
+    if(epoch===w9epoch)v103awardCheck(w9page==='achievements'||w9page==='profile'&&rdu143SelectedTab==='My Achievements');
+  });
+  render(award);
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function v111awardControls(){const root=$('awardList'),box=v11node('div',undefined,'v111line');box.append(v11btn(v111mute?'Unmute reward pop-ups':'Mute reward pop-ups',async()=>{try{await w9api('saveMemberStateV111',{muteAwards:!v111mute});v111mute=!v111mute;v103awardCheck(true);}catch(e){$('pageNotice').textContent=e.message;}}));if(v111pendingAwards.length)box.append(v11btn('Review '+v111pendingAwards.length+' new reward(s)',()=>v111awardPopup({...v111pendingAwards[0],...v111pendingAwards[0].original},true)));root.prepend(box);}
 const v111seatOld=v11seat;v11seat=function(p){const b=v111seatOld(p);if(p.status==='Maybe')b.classList.add('maybe');return b;};const v111tableOld=v11table;v11table=function(people){const t=v111tableOld(people);t.dataset.crowded=String(people.length>12);return t;};
 // Prevent a public deep link from opening a game page until approved (NFC link is retained in URL).
@@ -3268,7 +3315,7 @@ const rdu143Profile=$('page-profile');
 const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs');
 rdu143Tabs.setAttribute('aria-label','My Profile sections');
 const rdu143Panels=new Map();
-const rdu143TabLabels=['Overview','My Achievements','Other Players','Customize Myself'];
+const rdu143TabLabels=['Customize Myself','Overview','My Achievements','View Others'];
 const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
 rdu143ProfileHeading.textContent='My Profile';
 rdu143ProfileHeading.after(rdu143Tabs);
@@ -3297,13 +3344,35 @@ for(const [name,title,refresh] of [
   rdu143OverviewSections.set(name,{details,panel,refresh});
   rdu143Overview.append(details);
 }
-rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
-const rduProfileMeeples=rduMeepleProfile.details;
+const rduCustomizeTabs=v11node('nav',undefined,'rdu143ProfileTabs');
+rduCustomizeTabs.setAttribute('aria-label','Customize Myself sections');
+const rduCustomizeSections=new Map();
+let rduCustomizeActive='Mood';
+for(const name of ['Mood','Music','Meeple','Info']){
+  const panel=v11node('section'),button=v11btn(name,()=>rduShowCustomizeSection(name));
+  rduCustomizeSections.set(name,{panel,button});
+  rduCustomizeTabs.append(button);
+}
+function rduShowCustomizeSection(name){
+  rduCustomizeActive=name;
+  for(const [key,{panel,button}] of rduCustomizeSections){
+    panel.hidden=key!==name;
+    button.setAttribute('aria-pressed',String(key===name));
+  }
+  if(name==='Meeple')void rduMeepleProfile.refresh();
+  if(name==='Info'){rdu143RenderRequests();rdu143PushPreferences(rdu143PushProfile);}
+}
+rdu143Customize.append(rduCustomizeTabs,...[...rduCustomizeSections.values()].map(({panel})=>panel));
+const rduProfileInfo=rduCustomizeSections.get('Info').panel;
+rduProfileInfo.append(v11links,$('avatarControls'),$('profileStatus'),$('profileForm'),$('reloadProfile'),v11profileBox);
+const rduProfileMeeples=rduMeepleProfile.root;
 rduProfileMeeples.append(rdu143AvatarLabel,rdu143AvatarPreview,
   v11btn('Save meeple preferences',()=>$('v11SavePrefs').click()));
 v11profileBox.querySelector('h3').textContent='Notifications';
-const rduProfileMusic=v11details('Music');
-rduProfileMusic.append(v11btn('Victory Song',rduEditVictorySong));
+rduCustomizeSections.get('Music').panel.append(v11btn('Victory Song',rduEditVictorySong),
+  v11btn('Request a Song',()=>rduSongRequestDialog(false)));
+rduCustomizeSections.get('Mood').panel.append(v11btn('Change Mood',v13openMood));
+rduCustomizeSections.get('Meeple').panel.append(rduProfileMeeples);
 const rduManagedMemberSong=v11btn('Victory Song',()=>rduEditVictorySong(v102member));
 rduManagedMemberSong.hidden=true;
 memberForm.append(rduManagedMemberSong);
@@ -3484,7 +3553,7 @@ function rduAttachSubmittedVictorySong(dialog,done,sessionID,requestID){
 const rdu143Requests=v11node('section');
 const rdu143RequestDetails=v11details('Name and title changes');
 rdu143RequestDetails.append(rdu143Requests);
-rdu143Customize.append(rdu143RequestDetails);
+v11links.after(rdu143RequestDetails);
 
 const rdu143Awards=$('page-achievements');
 rdu143Awards.classList.remove('view');
@@ -3501,8 +3570,7 @@ if(rdu143PrivacyHeading){
   if(description?.tagName==='P')rdu143PrivacyDetails.append(description);
 }
 rdu143PrivacyDetails.append($('privacyForm'));
-rdu143Customize.append(rdu143PrivacyDetails);
-rdu143Customize.prepend(rduProfileMeeples,v11btn('Mood',v13openMood),rduProfileMusic);
+rduProfileInfo.append(rdu143PrivacyDetails);
 
 for(const [label,page] of [['Favorites','favorites'],['Owned','collection'],['Played','played'],['Can teach','teach']]){
   rdu143Games.append(v11btn(label,()=>w9show(page)));
@@ -3650,7 +3718,7 @@ async function rdu143RenderRewardManager(){
     rdu143RewardManager.append(status);
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
-let rdu143SelectedTab='Overview';
+let rdu143SelectedTab='Customize Myself';
 function rdu143OpenMemberProfile(id){
   return w9run(async()=>{
     const {profile}=await w9api('rdu143MemberProfile',{memberID:id});
@@ -3921,7 +3989,7 @@ function rduRelationshipMarkers(player){
   return markers;
 }
 async function rduRenderOtherPlayers(){
-  const panel=rdu143Panel('Other Players'),epoch=w9epoch;
+  const panel=rdu143Panel('View Others'),epoch=w9epoch;
   const status=v11node('p','Loading players…');
   panel.replaceChildren(status);
   try{
@@ -3996,8 +4064,8 @@ function rdu143ShowProfileTab(label){
     }
   }
   if(label==='My Achievements')w9loadAwards();
-  if(label==='Other Players')rduRenderOtherPlayers();
-  if(label==='Customize Myself'){rdu143RenderRequests();rdu143PushPreferences(rdu143PushProfile);}
+  if(label==='View Others')rduRenderOtherPlayers();
+  if(label==='Customize Myself')rduShowCustomizeSection(rduCustomizeActive);
 }
 v112iconPaths.Profile='<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>';
 v112navButton(v13awardNav,'Profile','My Profile');
@@ -4008,7 +4076,7 @@ w9show=function(page){
   const result=rdu143PreviousShow(page==='achievements'?'profile':page);
   if(w9role&&w9page==='profile'&&(page==='profile'||page==='achievements')){
     v13awardNav.setAttribute('aria-current','page');
-    rdu143ShowProfileTab(page==='achievements'?'My Achievements':wasProfile?rdu143SelectedTab:'Overview');
+    rdu143ShowProfileTab(page==='achievements'?'My Achievements':wasProfile?rdu143SelectedTab:'Customize Myself');
   }
   if(w9role==='Admin'&&page==='admin'&&w9page==='admin')rdu143RenderRequestManager();
   return result;
@@ -4243,7 +4311,7 @@ async function rdu143PushPreferences(root){
 }
 const rdu143PushProfile=v11node('section');
 const rdu143PushPending=v11node('section');
-rdu143Customize.append(rdu143PushProfile);
+rduProfileInfo.append(rdu143PushProfile);
 rdu143PendingDiscord.after(rdu143PushPending);
 const rdu143MembershipReviewID=new URLSearchParams(location.search).get('reviewMembership');
 let rdu143MembershipReviewOpened=false;
