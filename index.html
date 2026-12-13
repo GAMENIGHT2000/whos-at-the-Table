@@ -1303,6 +1303,7 @@ function rduMeeplePicker(onPick, optional=false) {
   const summary = v11node('summary',optional?'Choose a meeple (optional)':'Illustrated meeples');
   const label = v11node('label','Collection ');
   const group = v11node('select');
+  group.add(new Option('All collections',''));
   for (const title of Object.keys(rduMeepleGroups)) group.add(new Option(title));
   label.append(group);
   const grid = v11node('div',undefined,'rduMeepleGrid');
@@ -1310,11 +1311,11 @@ function rduMeeplePicker(onPick, optional=false) {
   selected.setAttribute('aria-live','polite');
   const search=v11node('input');
   search.type='search';
-  search.placeholder='Find a meeple in this collection';
-  search.setAttribute('aria-label','Find a meeple in this collection');
+  search.placeholder='Find a meeple';
+  search.setAttribute('aria-label','Find a meeple');
   const filter=v11node('select');
   filter.setAttribute('aria-label','Filter meeples by unlock status');
-  for(const [name,id] of [['All meeples','all'],['Unlocked','unlocked'],['Locked','locked']])filter.add(new Option(name,id));
+  for(const [name,id] of [['Unlocked','unlocked'],['All meeples','all'],['Locked','locked']])filter.add(new Option(name,id));
   let value = '';
   function sync(next) {
     value = next;
@@ -1326,8 +1327,11 @@ function rduMeeplePicker(onPick, optional=false) {
   function render() {
     grid.replaceChildren();
     if (!details.open) return;
-    for (const [id,name] of rduMeepleGroups[group.value]) {
-      const unlocked=rdu143MeepleAccessState?.unlocked.includes(id);
+    if (!rdu143MeepleAccessState) return;
+    const choices=group.value?rduMeepleGroups[group.value]:rduMeepleOptions;
+    const unlockedIds=new Set(rdu143MeepleAccessState.unlocked);
+    for (const [id,name] of choices) {
+      const unlocked=unlockedIds.has(id);
       if(!name.toLowerCase().includes(search.value.trim().toLowerCase())||
         (filter.value==='unlocked'&&!unlocked)||(filter.value==='locked'&&unlocked))continue;
       const button = v11btn(name,()=>{onPick(id);sync(id);});
@@ -1338,6 +1342,7 @@ function rduMeeplePicker(onPick, optional=false) {
       button.prepend(v11img({color:id}));
       grid.append(button);
     }
+    if(!grid.childElementCount)grid.append(v11node('p','No meeples match these filters.'));
     sync(value);
   }
   group.onchange=filter.onchange=search.oninput=render;
