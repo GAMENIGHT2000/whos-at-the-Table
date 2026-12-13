@@ -3344,11 +3344,11 @@ for(const [name,title,refresh] of [
   rdu143OverviewSections.set(name,{details,panel,refresh});
   rdu143Overview.append(details);
 }
-const rduCustomizeTabs=v11node('nav',undefined,'rdu143ProfileTabs');
+const rduCustomizeTabs=v11node('nav',undefined,'rdu143ProfileTabs rduCustomizeTabs');
 rduCustomizeTabs.setAttribute('aria-label','Customize Myself sections');
 const rduCustomizeSections=new Map();
 let rduCustomizeActive='Mood';
-for(const name of ['Mood','Music','Meeple','Info']){
+for(const name of ['Mood','Music','Meeple','Info','Game Survey']){
   const panel=v11node('section'),button=v11btn(name,()=>rduShowCustomizeSection(name));
   rduCustomizeSections.set(name,{panel,button});
   rduCustomizeTabs.append(button);
@@ -4083,6 +4083,7 @@ w9show=function(page){
 };
 const rdu143Style=v11node('style',`
 .rdu143ProfileTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:.3rem 0 .65rem}
+.rduCustomizeTabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:480px){.rdu143ProfileTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rdu143ProfileTabs button{min-width:0;min-height:44px;padding:.4rem .2rem;white-space:normal}
 @media(max-width:480px){.rdu143ProfileTabs button.secondary{font-size:.72rem;padding:.35rem .1rem;overflow-wrap:anywhere}}
@@ -5618,12 +5619,7 @@ async function rduOpenNightPlan(event) {
   }
 }
 
-const rduSurveyShortcut = v11btn('Game Survey',()=>rduOpenGameSurvey(),true);
-rdu143Tabs.before(rduSurveyShortcut);
-rduSurveyShortcut.classList.add('rduSurveyShortcut');
-rduSurveyShortcut.after(v11btn('Mood',v13openMood));
-const rduSurveyProfile = rdu143Panel('My Games');
-rduSurveyProfile.append(v11btn('Take Game Survey',()=>rduOpenGameSurvey()));
+rduCustomizeSections.get('Game Survey').panel.append(v11btn('Take Game Survey',()=>rduOpenGameSurvey(),true));
 adminSections[4].prepend(v11btn('Game Survey Priorities',()=>rduOpenGameSurvey(true)));
 
 const rduSurveyNotice = 'Take the Game Survey so we can pick games the group wants to play';
