@@ -25,7 +25,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 #page-library .v14libraryCatalog .v12catalogList .v12gameCover{min-height:40px}
 #page-library .v14cardFacts{display:block;color:#cbc4d8;font-weight:400;line-height:1.4;margin-top:.25rem}
 #page-library:has(#gameDetailV10:not([hidden]))>:not(#gameDetailV10){display:none!important}
-#page-library.rduShowingRecent>:not(h2,.rduGamesNav,.rduRecentlyPlayed,#gameDetailV10){display:none!important}
+#page-library.rduShowingGamePanel>:not(h2,.rduGamesNav,.rduRecentlyPlayed,.rduRecapArchive,#gameDetailV10){display:none!important}
 #gameDetailV10:not([hidden]){margin:0 0 .8rem;scroll-margin-top:135px;overflow-wrap:anywhere}
 #gameBackV10{margin:0 0 .65rem}
 .v14gameHero,.v14gameColumns{display:grid;gap:.85rem;align-items:start}
@@ -2007,20 +2007,26 @@ rduGamesHeading.textContent='Games';
 const rduGamesNav=v11node('nav',undefined,'actions rduGamesNav');
 rduGamesNav.setAttribute('aria-label','Games sections');
 const rduRecentlyPlayed=v11node('section',undefined,'rduRecentlyPlayed');
-rduRecentlyPlayed.hidden=true;
-const rduLibraryTab=v11btn('Game Library',()=>rduSetGameSection(false));
-const rduRecentTab=v11btn('Recently Played',()=>rduSetGameSection(true));
-rduLibraryTab.setAttribute('aria-pressed','true');
-rduRecentTab.setAttribute('aria-pressed','false');
-rduGamesNav.append(rduLibraryTab,rduRecentTab);
+const rduRecapArchive=v11node('section',undefined,'rduRecapArchive');
+const rduGamePanels={recent:rduRecentlyPlayed,recap:rduRecapArchive};
+const rduGameTabs=new Map();
+for(const [section,label] of [['library','Game Library'],['recent','Recently Played'],['recap','Recap']]){
+  const button=v11btn(label,()=>rduSetGameSection(section));
+  button.setAttribute('aria-pressed',String(section==='library'));
+  rduGameTabs.set(section,button);
+  rduGamesNav.append(button);
+}
 rduGamesHeading.after(rduGamesNav,v12modeRow);
-v14browse.append(rduRecentlyPlayed);
-async function rduSetGameSection(recent){
-  v14browse.classList.toggle('rduShowingRecent',recent);
-  rduRecentlyPlayed.hidden=!recent;
-  rduLibraryTab.setAttribute('aria-pressed',String(!recent));
-  rduRecentTab.setAttribute('aria-pressed',String(recent));
-  if(!recent)return;
+for(const panel of Object.values(rduGamePanels)){
+  panel.hidden=true;
+  v14browse.append(panel);
+}
+async function rduSetGameSection(section){
+  v14browse.classList.toggle('rduShowingGamePanel',section!=='library');
+  for(const [key,panel] of Object.entries(rduGamePanels))panel.hidden=key!==section;
+  for(const [key,tab] of rduGameTabs)tab.setAttribute('aria-pressed',String(key===section));
+  if(section==='library')return;
+  if(section==='recap'){await rduRenderRecapArchive();return;}
   const status=v11node('p','Loading recently played games…');
   status.setAttribute('role','status');
   rduRecentlyPlayed.replaceChildren(status);
@@ -2037,6 +2043,34 @@ async function rduSetGameSection(recent){
     }
   }catch(error){status.textContent=error.message;}
 }
+async function rduRenderRecapArchive(){
+  const status=v11node('p','Loading Game Night recaps…');
+  status.setAttribute('role','status');
+  rduRecapArchive.replaceChildren(status);
+  const epoch=w9epoch;
+  try{
+    const {recaps}=await w9api('gameNightFeedback',{operation:'recapArchive'});
+    if(!status.isConnected||epoch!==w9epoch)return;
+    status.textContent=recaps.length?'':'No Game Night recaps are available yet.';
+    for(const recap of recaps){
+      const count=recap.games.length;
+      const date=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(recap.date+'T12:00:00Z'));
+      const card=w9card(rduRecapArchive,recap.title,date+' · '+count+' '+(count===1?'game':'games')+' · '+recap.attendees.length+' attendees');
+      const message=v11node('p');
+      message.setAttribute('role','status');
+      const play=v11btn('Play Recap',async()=>{
+        play.disabled=true;
+        message.textContent='';
+        try{
+          const {openGameNightRecap}=await import('./game-night-recap-archive.mjs');
+          if(epoch===w9epoch&&card.isConnected)openGameNightRecap(recap,v11meeple);
+        }catch(error){message.textContent='Could not open the recap. Try again.';}
+        finally{play.disabled=false;}
+      },true);
+      card.append(play,message);
+    }
+  }catch(error){if(status.isConnected&&epoch===w9epoch)status.textContent=error.message;}
+}
 $('librarySearch').closest('.actions').after(v12libraryRoot);
 const v14legacyPicker=v11node('details',undefined,'v14legacyPicker');
 v14legacyPicker.append(v11node('summary','Choose a game from the list'),$('librarySelect').parentElement,v10detail);
@@ -2050,7 +2084,7 @@ function v12drawCatalog(){if(!w9role||!Array.isArray(libraryGames))return;const 
 }v12libraryStatus.textContent=matches.length+' matching games'+(matches.length>v12libraryLimit?' · showing '+v12libraryLimit:'');v12more.hidden=matches.length<=v12libraryLimit;}
 async function v12loadCatalog(){const epoch=w9epoch;try{const [lib]=await Promise.all([w9api('listGroupLibrary'),v12metadata(),v104getResources().catch(()=>({}))]);if(epoch!==w9epoch)return;libraryGames=lib.games;v12libraryFilters.refresh(libraryGames);v12drawCatalog();}catch(e){v12libraryStatus.textContent=e.message;}}
 const v12oldRenderLibrary=renderLibrary;renderLibrary=function(){v12oldRenderLibrary();v12drawCatalog();};$('librarySearch').addEventListener('input',()=>{v12libraryLimit=60;v12drawCatalog();});
-const v12oldReset=w9reset;w9reset=function(){v12oldReset();v12selectedEvent='';v12pendingRSVP.clear();v12meta={};v12metaPromise=null;for(const input of Object.values(v12libraryFilters.inputs))input.value='';v12libraryCards.replaceChildren();$('v12EventDetail').replaceChildren();v12admin.replaceChildren();};
+const v12oldReset=w9reset;w9reset=function(){v12oldReset();rduRecentlyPlayed.replaceChildren();rduRecapArchive.replaceChildren();void rduSetGameSection('library');v12selectedEvent='';v12pendingRSVP.clear();v12meta={};v12metaPromise=null;for(const input of Object.values(v12libraryFilters.inputs))input.value='';v12libraryCards.replaceChildren();$('v12EventDetail').replaceChildren();v12admin.replaceChildren();};
 
 
 // RDU Gaming 13.0 LIVE: compact homepage, role-aware More screen, release walkthrough.
