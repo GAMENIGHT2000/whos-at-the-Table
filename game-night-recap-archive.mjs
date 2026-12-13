@@ -1,3 +1,5 @@
+import {recapTheme} from './game-night-recap-art.mjs';
+
 const art=name=>new URL('./recap-art/'+name+'.png',import.meta.url).href;
 const styles=`
 :host{color-scheme:dark;font-family:system-ui,sans-serif;color:#fff2db;background:#100e18;--gold:#ffd584}
@@ -166,7 +168,7 @@ export function openGameNightRecap(recap,meepleImage){
   function showAwards(){
     add(scene,'p','End of the night','eyebrow');
     add(scene,'h1','Awards Ceremony');
-    const trophy=add(scene,'img','','awards-decoration');trophy.alt='';trophy.src=art('gold');
+    const trophy=add(scene,'img','','awards-decoration');trophy.alt='';trophy.src=art('trophy');
     const list=add(scene,'div','','awards');
     for(const award of recap.awards){
       const card=add(list,'article','','award');
@@ -252,16 +254,19 @@ export function openGameNightRecap(recap,meepleImage){
         if(place>=1&&place<=3){
           const medal=['gold','silver','bronze'][place-1];
           card.classList.add(medal);
-          if(stage.dataset.theme==='harbor'){
-            const image=add(card,'img','','medal');
-            image.alt='';
-            image.src=art(medal);
-          }
+          const image=add(card,'img','','medal');
+          image.alt='';
+          image.src=art(medal);
           badge.textContent=[player.score!==null?player.score+' pts':'',['1st','2nd','3rd'][place-1]].filter(Boolean).join(' · ');
         }
         if(player.winner){
           card.classList.add('winner');
           if(!place)badge.textContent=[badge.textContent,'Winner'].filter(Boolean).join(' · ');
+          if(place<1||place>3){
+            const image=add(card,'img','','medal');
+            image.alt='';
+            image.src=art(game.mode==='Competitive'?'crown':'handshake');
+          }
         }else if(place===2||place===3)card.classList.add('lift');
       }
     }
@@ -273,18 +278,14 @@ export function openGameNightRecap(recap,meepleImage){
     clearTimeout(revealTimer);
     scene.replaceChildren();
     for(const effect of stage.querySelectorAll('.fx'))effect.remove();
-    delete stage.dataset.theme;
-    stage.style.removeProperty('--scene-art');
-    if(game?.title==='Container'||game?.title==='Return to Dark Tower'){
-      const theme=game.title==='Container'?'harbor':'tower';
-      stage.dataset.theme=theme;
-      stage.style.setProperty('--scene-art','url("'+art(theme==='harbor'?'harbor':'dark-tower')+'")');
-      if(theme==='tower'){
-        for(const effect of ['lightning','fog']){
-          const image=add(stage,'img','','fx fx-'+effect);
-          image.alt='';
-          image.src=art(effect);
-        }
+    const theme=recapTheme(game?.title);
+    stage.dataset.theme=theme;
+    stage.style.setProperty('--scene-art','url("'+art(theme==='tower'?'dark-tower':theme)+'")');
+    if(theme==='tower'){
+      for(const effect of ['lightning','fog']){
+        const image=add(stage,'img','','fx fx-'+effect);
+        image.alt='';
+        image.src=art(effect);
       }
     }
     scene.classList.remove('scene');

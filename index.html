@@ -2062,7 +2062,7 @@ async function rduRenderRecapArchive(){
         play.disabled=true;
         message.textContent='';
         try{
-          const {openGameNightRecap}=await import('./game-night-recap-archive.mjs');
+          const {openGameNightRecap}=await import('./game-night-recap-archive.mjs?v=themes');
           if(epoch===w9epoch&&card.isConnected)openGameNightRecap(recap,v11meeple);
         }catch(error){message.textContent='Could not open the recap. Try again.';}
         finally{play.disabled=false;}
@@ -5060,7 +5060,7 @@ async function rduRenderRecapAlert(root){
     const play=v11btn('Play Recap',async()=>{
       play.disabled=true;
       try{
-        const {openGameNightRecap}=await import('./game-night-recap.mjs?v=artwork');
+        const {openGameNightRecap}=await import('./game-night-recap.mjs?v=themes');
         if(epoch===w9epoch&&root.isConnected)openGameNightRecap(recap,v11meeple);
       }catch(error){status.textContent='Could not open the recap. Try again.';}
       finally{play.disabled=false;}
