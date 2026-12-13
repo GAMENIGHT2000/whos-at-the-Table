@@ -5006,10 +5006,34 @@ async function rduAddAlertApproval(row,sessionID){
 const rduNotesBeforeFeedback=v11renderNotes;
 v11renderNotes=function(){
   rduNotesBeforeFeedback();
-  const alerts=$('v11Notes'),surveys=v11node('section');
-  alerts.prepend(surveys,v11btn('Game Feedback',rduOpenFeedback));
+  const alerts=$('v11Notes'),surveys=v11node('section'),recaps=v11node('section');
+  alerts.prepend(recaps,surveys,v11btn('Game Feedback',rduOpenFeedback));
   void rduRenderGameNightAlerts(surveys);
+  void rduRenderRecapAlert(recaps);
 };
+let rduRecapRead;
+async function rduRenderRecapAlert(root){
+  if(!w9role)return;
+  const epoch=w9epoch;
+  try{
+    rduRecapRead??=w9api('gameNightFeedback',{operation:'recap'}).finally(()=>{rduRecapRead=null;});
+    const {recap}=await rduRecapRead;
+    if(!root.isConnected||epoch!==w9epoch||!recap?.games.length)return;
+    const count=recap.games.length;
+    const card=w9card(root,'Game Night Recap',recap.date+' · '+count+' '+(count===1?'game':'games'));
+    const status=v11node('p');
+    status.setAttribute('role','status');
+    const play=v11btn('Play Recap',async()=>{
+      play.disabled=true;
+      try{
+        const {openGameNightRecap}=await import('./game-night-recap.mjs');
+        if(epoch===w9epoch&&root.isConnected)openGameNightRecap(recap,v11meeple);
+      }catch(error){status.textContent='Could not open the recap. Try again.';}
+      finally{play.disabled=false;}
+    },true);
+    card.append(play,status);
+  }catch(error){if(root.isConnected&&epoch===w9epoch)root.append(v11node('p','Game Night recap unavailable.'));}
+}
 let rduGameNightSurveyRead;
 async function rduRenderGameNightAlerts(root){
   if(!w9role)return;
