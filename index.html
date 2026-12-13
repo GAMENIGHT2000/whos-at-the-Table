@@ -25,6 +25,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 #page-library .v14libraryCatalog .v12catalogList .v12gameCover{min-height:40px}
 #page-library .v14cardFacts{display:block;color:#cbc4d8;font-weight:400;line-height:1.4;margin-top:.25rem}
 #page-library:has(#gameDetailV10:not([hidden]))>:not(#gameDetailV10){display:none!important}
+#page-library.rduShowingRecent>:not(h2,.rduGamesNav,.rduRecentlyPlayed,#gameDetailV10){display:none!important}
 #gameDetailV10:not([hidden]){margin:0 0 .8rem;scroll-margin-top:135px;overflow-wrap:anywhere}
 #gameBackV10{margin:0 0 .65rem}
 .v14gameHero,.v14gameColumns{display:grid;gap:.85rem;align-items:start}
@@ -121,7 +122,7 @@ async function rduCoreFetch(url,options){
       ...options, signal:options.signal || AbortSignal.timeout(10000)
     });
   }
-  if(['songRequests','victorySongs'].includes(JSON.parse(options.body).action)){
+  if(['songRequests','victorySongs','gameNightFeedback'].includes(request.action)){
     return fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{...options,signal:AbortSignal.timeout(55000)});
   }
   if(rduCloudReadsEnabled){
@@ -332,7 +333,7 @@ $("gameForm").onsubmit=e=>{e.preventDefault();loadGames('addGame',{name:$("gameN
 async function saveAvatar(remove=false){const user=auth.currentUser, version=extrasVersion;if(!user||$("dashboard").hidden||avatarBusy)return;avatarBusy=true;$("uploadAvatar").disabled=true;$("removeAvatar").disabled=true;$("avatarStatus").textContent='Saving picture...';try{let avatar='';if(!remove){const file=$("avatarFile").files[0];if(!file||file.size>10000000||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP under 10 MB.');const bitmap=await createImageBitmap(file);try{const c=document.createElement('canvas');c.width=c.height=160;const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,160,160);const side=Math.min(bitmap.width,bitmap.height);ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,160,160);avatar=c.toDataURL('image/jpeg',0.75);if(avatar.length>45000)avatar=c.toDataURL('image/jpeg',0.45);}finally{bitmap.close();}}if(version!==extrasVersion||auth.currentUser?.uid!==user.uid)return;const result=await adminApi('saveAvatar',{avatar},user);if(version!==extrasVersion||auth.currentUser?.uid!==user.uid)return;showAvatar(result.avatar);$("avatarFile").value='';$("avatarStatus").textContent=remove?'Picture removed.':'Picture saved.';}catch(e){if(version===extrasVersion)$("avatarStatus").textContent=e.message;}finally{if(version===extrasVersion){avatarBusy=false;$("uploadAvatar").disabled=false;$("removeAvatar").disabled=false;}}}
 $("uploadAvatar").onclick=()=>saveAvatar();$("removeAvatar").onclick=()=>saveAvatar(true);
 let w9role='',w9games=[],w9epoch=0,w9page='home',w9eventsCache=[],w9awardsCache=[],w9busy=false;
-const w9tiles=[['events','▦','Upcoming Events'],['discord','✦','Discord'],['directory','♟','Our Members'],['library','▤','Game Library'],['leaderboards','♜','Leaderboards'],['achievements','★','My Achievements'],['favorites','♥','My Favorite Games'],['played','✓','Games I’ve Played'],['teach','✎','Games I Can Teach'],['history','◷','My Game History'],['collection','▣','My Collection'],['profile','●','My Profile'],['log','＋','Log a Game']];
+const w9tiles=[['events','▦','Upcoming Events'],['discord','✦','Discord'],['directory','♟','Our Members'],['library','▤','Games'],['leaderboards','♜','Leaderboards'],['achievements','★','My Achievements'],['favorites','♥','My Favorite Games'],['played','✓','Games I’ve Played'],['teach','✎','Games I Can Teach'],['history','◷','My Game History'],['collection','▣','My Collection'],['profile','●','My Profile'],['log','＋','Log a Game']];
 const w9fields=['displayName','avatar','bio','bggUsername','discordUsername','email','phone','collection','stats'];
 const w9labels=['Display name','Profile picture','About me','BoardGameGeek username','Discord username','Email address','Phone number','Personal collection','Game statistics'];
 const w9metrics=['plays','wins','losses','distinct','rsvps','teach','owned','category','mechanic','designer','publisher','manual'];
@@ -573,7 +574,7 @@ let v102startKey='';const v102oldClear=v101clear;v101clear=function(){v102startK
 const v103header=document.querySelector('header'),v103nav=w9el('div',undefined,'v103nav'),v103menu=w9el('nav',undefined,'v103menu'),v103pres=w9button('⚙ President',()=>w9show('admin')),v103discord=w9button('Discord',()=>{const a=$('publicDiscordLink').querySelector('a');if(a)window.open(a.href,'_blank','noopener,noreferrer');else w9show('discord');}),v103mail=w9button('✉',()=>v103inbox()),v103hamb=w9button('☰',()=>{v103menu.hidden=!v103menu.hidden;v103hamb.setAttribute('aria-expanded',String(!v103menu.hidden));});v103mail.setAttribute('aria-label','Messages');v103hamb.setAttribute('aria-label','Navigation menu');v103menu.hidden=true;v103header.append(v103nav,v103menu);v103nav.append(v103pres,v103discord,v103mail,$('homeNav'),v103hamb);v103nav.hidden=true;v103menu.append($('logout'));$('adminLink').style.display='none';
 const v103activityPages=[['favorites','♥','My Favorite Games'],['played','✓',"Games I've Played"],['teach','✎','Games I Can Teach'],['history','◷','My Game History'],['collection','▣','My Collection']];
 function v103tile(p,fn){const b=w9el('button',undefined,'tile');b.append(w9el('span',p[1]),w9el('div',p[2]));b.onclick=fn||(()=>w9show(p[0]));return b;}
-const v103activity=v102page('gaming','My Gaming Activity','<div class="tiles" id="v103activityTiles"></div>');$('tile-gaming').remove();for(const p of v103activityPages)$('v103activityTiles').append(v103tile(p));const v103homeTiles=[['log','＋','Log a Game'],['events','▦','Upcoming Events'],['chat','✉','General Chat'],['directory','♟','Our Members'],['library','▤','Game Library'],['leaderboards','♜','Leaderboards'],['achievements','★','My Achievements'],['gaming','🎲','My Gaming Activity'],['gallery','▧','Photo Gallery'],['profile','●','My Profile']];const chatTile=$('tile-chat');$('tileGrid').replaceChildren();for(const p of v103homeTiles){const b=p[0]==='chat'?chatTile:v103tile(p);if(p[0]==='log')b.classList.add('v103log');if(p[0]==='chat')b.onclick=()=>w9show('chat');$('tileGrid').append(b);}
+const v103activity=v102page('gaming','My Gaming Activity','<div class="tiles" id="v103activityTiles"></div>');$('tile-gaming').remove();for(const p of v103activityPages)$('v103activityTiles').append(v103tile(p));const v103homeTiles=[['log','＋','Log a Game'],['events','▦','Upcoming Events'],['chat','✉','General Chat'],['directory','♟','Our Members'],['library','▤','Games'],['leaderboards','♜','Leaderboards'],['achievements','★','My Achievements'],['gaming','🎲','My Gaming Activity'],['gallery','▧','Photo Gallery'],['profile','●','My Profile']];const chatTile=$('tile-chat');$('tileGrid').replaceChildren();for(const p of v103homeTiles){const b=p[0]==='chat'?chatTile:v103tile(p);if(p[0]==='log')b.classList.add('v103log');if(p[0]==='chat')b.onclick=()=>w9show('chat');$('tileGrid').append(b);}
 function v103menuBuild(){const logout=$('logout');v103menu.replaceChildren();for(const p of [['home','⌂','Home'],...v103homeTiles,...v103activityPages,['discord','✦','Discord'],...(w9role==='Admin'?[['admin','⚙','President Dashboard']]:w9role==='Officer'?[['attendance','✓','Manage Attendance']]:[])].filter((p,i,a)=>a.findIndex(x=>x[0]===p[0])===i))v103menu.append(w9button(p[2],()=>{v103menu.hidden=true;w9show(p[0]);}));v103menu.append(logout);logout.hidden=!auth.currentUser;}
 const v103collage=w9el('section');v103collage.innerHTML='<h2>Around the Table</h2><div id="v103collage" class="v103collage"></div><button type="button" id="v103fullGallery">View Full Gallery</button>';$('page-home').append(v103collage);$('v103fullGallery').onclick=()=>v102openGallery();let v103collageKey='';function v103enlarge(src){const d=w9el('dialog');d.className='v103dialog';const im=w9el('img');im.src=src;im.alt='Gallery photo';d.append(im,w9button('Close',()=>d.close()));document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();}
 async function v103photos(){const epoch=w9epoch;try{const r=await w9api('galleryV102');if(epoch!==w9epoch||w9page!=='home')return;const items=r.photos.slice().sort((a,b)=>new Date(b.created)-new Date(a.created)).slice(0,4),key=items.map(p=>p.id).join('|');if(key===v103collageKey&&$('v103collage').children.length)return;v103collageKey=key;$('v103collage').replaceChildren();if(!items.length){$('v103collage').append(w9el('p','No gallery photos yet.'));return;}for(const p of items){const img=w9el('img');img.alt=p.caption||'Recent event photo';$('v103collage').append(img);w9api('photoGetV102',{photoID:p.id}).then(x=>{if(epoch===w9epoch&&img.isConnected){img.src=x.data;img.onclick=()=>v103enlarge(x.data);}}).catch(()=>{img.alt='Photo unavailable';});}}catch(e){if(epoch===w9epoch)$('v103collage').textContent='Gallery unavailable.';}}
@@ -2001,7 +2002,41 @@ v12libraryFilters.root.append(v14libraryExtras);
 v12libraryRoot.className='v14libraryCatalog';
 v12libraryRoot.append(v12libraryFilters.root,v12libraryStatus,v12libraryCards,v12more);
 const v14browse=$('page-library');
-v14browse.querySelector('h2').after(v12modeRow);
+const rduGamesHeading=v14browse.querySelector('h2');
+rduGamesHeading.textContent='Games';
+const rduGamesNav=v11node('nav',undefined,'actions rduGamesNav');
+rduGamesNav.setAttribute('aria-label','Games sections');
+const rduRecentlyPlayed=v11node('section',undefined,'rduRecentlyPlayed');
+rduRecentlyPlayed.hidden=true;
+const rduLibraryTab=v11btn('Game Library',()=>rduSetGameSection(false));
+const rduRecentTab=v11btn('Recently Played',()=>rduSetGameSection(true));
+rduLibraryTab.setAttribute('aria-pressed','true');
+rduRecentTab.setAttribute('aria-pressed','false');
+rduGamesNav.append(rduLibraryTab,rduRecentTab);
+rduGamesHeading.after(rduGamesNav,v12modeRow);
+v14browse.append(rduRecentlyPlayed);
+async function rduSetGameSection(recent){
+  v14browse.classList.toggle('rduShowingRecent',recent);
+  rduRecentlyPlayed.hidden=!recent;
+  rduLibraryTab.setAttribute('aria-pressed',String(!recent));
+  rduRecentTab.setAttribute('aria-pressed',String(recent));
+  if(!recent)return;
+  const status=v11node('p','Loading recently played games…');
+  status.setAttribute('role','status');
+  rduRecentlyPlayed.replaceChildren(status);
+  try{
+    const {items}=await w9api('gameNightFeedback',{operation:'recent'});
+    if(!status.isConnected)return;
+    status.textContent=items.length?'':'No recent games have been recorded.';
+    for(const item of items){
+      const card=w9card(rduRecentlyPlayed,item.title,item.date);
+      if(item.players.length)card.append(v11node('p','Played by · '+item.players.join(', ')));
+      if(item.ratings)card.append(v11node('p','👍 '+item.ratings.up+' · Neutral '+item.ratings.neutral+' · 👎 '+item.ratings.down));
+      else card.append(v11node('p','Feedback appears once at least three players respond.'));
+      if(item.again)card.append(v11node('p',item.again.yes+' of '+item.again.total+' would play again.'));
+    }
+  }catch(error){status.textContent=error.message;}
+}
 $('librarySearch').closest('.actions').after(v12libraryRoot);
 const v14legacyPicker=v11node('details',undefined,'v14legacyPicker');
 v14legacyPicker.append(v11node('summary','Choose a game from the list'),$('librarySelect').parentElement,v10detail);
@@ -4969,7 +5004,89 @@ async function rduAddAlertApproval(row,sessionID){
   }catch{}
 }
 const rduNotesBeforeFeedback=v11renderNotes;
-v11renderNotes=function(){rduNotesBeforeFeedback();$('v11Notes').prepend(v11btn('Game Feedback',rduOpenFeedback));};
+v11renderNotes=function(){
+  rduNotesBeforeFeedback();
+  const alerts=$('v11Notes'),surveys=v11node('section');
+  alerts.prepend(surveys,v11btn('Game Feedback',rduOpenFeedback));
+  void rduRenderGameNightAlerts(surveys);
+};
+let rduGameNightSurveyRead;
+async function rduRenderGameNightAlerts(root){
+  if(!w9role)return;
+  try{
+    rduGameNightSurveyRead??=w9api('gameNightFeedback',{operation:'survey'}).finally(()=>{rduGameNightSurveyRead=null;});
+    const {items}=await rduGameNightSurveyRead;
+    if(!root.isConnected)return;
+    const byDay=new Map();
+    for(const item of items){
+      if(!byDay.has(item.date))byDay.set(item.date,[]);
+      byDay.get(item.date).push(item);
+    }
+    for(const [date,games] of byDay){
+      const card=w9card(root,'How was Game Night?',date+' · '+games.length+' '+(games.length===1?'game':'games'));
+      card.append(v11btn('Review my games',()=>rduOpenNextDaySurvey(games),true));
+    }
+  }catch(error){if(root.isConnected)root.append(v11node('p','Game Night survey unavailable.'));}
+}
+
+function rduOpenNextDaySurvey(games){
+  const root=rduSurveyDialog('Game Night Feedback'),dialog=root.closest('dialog');
+  const status=v11node('p');
+  status.setAttribute('role','status');
+  const answers=games.slice(0,50).map(game=>({key:game.key,rating:'',again:'',favorite:false,skipped:false}));
+  function choices(answer,key,title,options){
+    const field=v11node('fieldset'),actions=v11node('div',undefined,'actions');
+    field.append(v11node('legend',title),actions);
+    for(const [value,label] of options){
+      const button=v11btn(label,()=>{
+        answer[key]=answer[key]===value?'':value;
+        for(const peer of actions.children)peer.setAttribute('aria-pressed',String(peer===button&&answer[key]===value));
+      });
+      button.setAttribute('aria-pressed','false');
+      actions.append(button);
+    }
+    return field;
+  }
+  for(const [index,answer] of answers.entries()){
+    const card=w9card(root,games[index].title,'');
+    const controls=v11node('div');
+    const favorite=v11btn('Favorite',()=>{
+      answer.favorite=!answer.favorite;
+      favorite.setAttribute('aria-pressed',String(answer.favorite));
+      favorite.textContent=answer.favorite?'Favorited':'Favorite';
+    });
+    favorite.setAttribute('aria-pressed','false');
+    controls.append(choices(answer,'rating','How was it?',[['up','👍 Thumbs up'],['neutral','Neutral'],['down','👎 Thumbs down']]),
+      choices(answer,'again','Would you play it again?',[['yes','Yes'],['maybe','Maybe'],['no','No']]),favorite);
+    const skip=v11btn('Skip',()=>{
+      answer.skipped=!answer.skipped;
+      controls.hidden=answer.skipped;
+      skip.textContent=answer.skipped?'Undo skip':'Skip';
+    });
+    card.append(controls,skip);
+  }
+  const save=v11btn('Save feedback',async()=>{
+    const selected=answers.filter(x=>x.skipped||x.rating||x.again||x.favorite);
+    if(!selected.length){status.textContent='Answer or skip a game first.';return;}
+    const enabled=[...root.querySelectorAll('button:not(:disabled)')];
+    for(const button of enabled)button.disabled=true;
+    status.textContent='Saving…';
+    try{
+      await w9api('gameNightFeedback',{operation:'save',answers:selected});
+      if(!dialog.open)return;
+      dialog.close();
+      if(w9page==='notifications')v11renderNotes();
+      if(selected.length===games.length){
+        const prompt=rduSurveyDialog('Help plan the next Game Night');
+        prompt.append(v11node('p','Want to tell us which games you’d like to play next week?'),
+          v11btn('Choose games',()=>{prompt.closest('dialog').close();void rduOpenGameSurvey();},true),
+          v11btn('Maybe later',()=>prompt.closest('dialog').close()));
+      }
+    }catch(error){status.textContent=error.message;}
+    finally{for(const button of enabled)button.disabled=false;}
+  },true);
+  root.append(status,save);
+}
 
 onAuthStateChanged(auth,user => {
   syncVersion++;
