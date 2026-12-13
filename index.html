@@ -3501,36 +3501,66 @@ function rduVictoryDialog(title){
 }
 function rduEditVictorySong(member){
   const target=member?.memberID?{targetMemberID:member.memberID}:{};
-  const {dialog,status}=rduVictoryDialog(target.targetMemberID?'Victory Song for '+member.displayName:'Victory Song');
-  const current=v11node('p'),results=v11node('div'),form=v11node('form'),query=v11node('input');
+  const {dialog,status}=rduVictoryDialog(target.targetMemberID?'Victory Songs for '+member.displayName:'Victory Songs');
+  const current=v11node('section'),results=v11node('div'),form=v11node('form'),query=v11node('input');
   query.type='search';query.required=true;query.maxLength=100;query.placeholder='Song or artist';
   const search=v11node('button','Search Spotify');
   form.append(rduSuggestionLabel('Song or artist',query),search);
-  const save=async id=>{
+  let songs=[],tracks=[],ready=false,busy=false;
+  function draw(){
+    current.replaceChildren(v11node('h3','Saved Victory Songs ('+songs.length+' of 3)'));
+    if(!songs.length)current.append(v11node('p','No victory songs selected.'));
+    for(const song of songs){
+      const row=w9card(current,song.title,song.artist);
+      const remove=v11btn('Remove',()=>change('removeProfileSong',song.id));
+      remove.setAttribute('aria-label','Remove '+song.title);
+      remove.disabled=busy;
+      row.append(remove);
+    }
+    search.disabled=!ready||busy||songs.length>=3;
+    query.disabled=search.disabled;
+    results.replaceChildren();
+    for(const track of tracks){
+      const card=w9card(results,track.title,[track.artist,track.album].filter(Boolean).join(' · '));
+      const saved=songs.some(song=>song.id===track.id);
+      const add=v11btn(saved?'Saved':'Add Victory Song',()=>change('addProfileSong',track.id));
+      add.disabled=saved||busy||songs.length>=3;
+      card.append(add);
+    }
+  }
+  async function change(operation,id){
+    if(!ready||busy)return;
+    busy=true;
+    draw();
+    status.textContent='Saving…';
     try{
-      const {song}=await w9api('victorySongs',{operation:'save',id,...target});
-      current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
-      status.textContent=song?'Victory song saved.':'Victory song removed.';
-      results.replaceChildren();
+      ({songs}=await w9api('victorySongs',{operation,id,...target}));
+      status.textContent=operation==='addProfileSong'?'Victory song added.':'Victory song removed.';
     }catch(error){status.textContent=error.message;}
-  };
+    finally{busy=false;draw();}
+  }
   form.onsubmit=async event=>{
-    event.preventDefault();search.disabled=true;
+    event.preventDefault();
+    if(!ready||busy||songs.length>=3)return;
+    busy=true;
+    draw();
+    status.textContent='Searching Spotify…';
     try{
       const {items}=await w9api('songRequests',{operation:'search',query:query.value});
+      tracks=items;
       status.textContent=items.length?'':'No songs found.';
-      results.replaceChildren();
-      for(const track of items){
-        const card=w9card(results,track.title,[track.artist,track.album].filter(Boolean).join(' · '));
-        card.append(v11btn('Save Victory Song',()=>save(track.id)));
-      }
     }catch(error){status.textContent=error.message;}
-    finally{search.disabled=false;}
+    finally{busy=false;draw();}
   };
-  dialog.append(current,form,results,v11btn('Remove Victory Song',()=>save(null)));
+  search.disabled=true;
+  dialog.append(v11node('p','Save up to three songs. One is picked at random when you win.'),current,form,results);
   dialog.showModal();
-  w9api('victorySongs',{operation:'profile',...target}).then(({song})=>{
-    current.textContent=song?song.title+' — '+song.artist:'No victory song selected.';
+  status.textContent='Loading Victory Songs…';
+  w9api('victorySongs',{operation:'profile',...target}).then(({songs:savedSongs,song})=>{
+    songs=savedSongs??(song?[song]:[]);
+    ready=true;
+    status.textContent='';
+    draw();
   }).catch(error=>{status.textContent=error.message;});
 }
 function rduAttachSubmittedVictorySong(dialog,done,sessionID,requestID){
