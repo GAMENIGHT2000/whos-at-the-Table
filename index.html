@@ -1268,7 +1268,7 @@ const v11oldPublic=w9public;w9public=async function(){await v11oldPublic();try{c
 function v11directoryExtras(){if(!v11hub)return;const root=$('directoryList');for(const [i,c] of [...root.children].entries()){if(c.tagName!=='ARTICLE')continue;c.querySelector('.v11directoryInfo')?.remove();const p=v11hub.members.find(p=>p.id===c.dataset.v11Member);if(!p)continue;const box=v11node('div',undefined,'v11directoryInfo');const lines=[p.moods.join(' · '),p.note,p.games.map(g=>V11_INTENTS[g.intent]+' '+g.name).join(' · ')].filter(Boolean);for(const e of v11eventList){const r=v11hub.events.find(x=>x.id===e.id)?.people.find(x=>x.id===p.id);if(r)lines.push(e.title+' · '+(r.status==='Here'?'Here':r.status==='Maybe'?'Maybe':'Coming')+' · '+v11time(r.eta)+(r.guest?' · +1':''));}for(const l of lines)box.append(v11node('p',l));c.append(box);}}
 // Attach member details by ID, not names; existing directory results retain privacy fields.
 const v11oldApi=w9api;w9api=async function(a,f={}){const epoch=w9epoch,r=await v11oldApi(a,f);if(a==='directory'&&r.members)setTimeout(()=>{if(w9page==='directory'&&epoch===w9epoch)v11directoryExtras();},0);return r;};
-const v11profileBox=v11node('section');v11profileBox.innerHTML='<h3>My meeple & notifications</h3><div id="v11Palette" class="v11palette"></div><p class="v11muted">Choose a fallback icon when you don’t have a photo.</p><label><input id="v11NotifyGames" type="checkbox"> Game request notifications</label><label><input id="v11NotifyEvents" type="checkbox"> Event change notifications</label><button type="button" id="v11SavePrefs">Save preferences</button>';$('avatarControls').after(v11profileBox);let v11chosen='';function v11profileExtra(){if(!v11hub)return;v11chosen=v11hub.mood.color;const root=$('v11Palette');root.replaceChildren();for(const color of V11_COLORS){const b=v11btn('',()=>{v11chosen=color;rduMeepleProfile.sync(color);rdu143DrawAvatarPreview();for(const x of root.children)x.setAttribute('aria-pressed',String(x===b));});const im=v11img({color});b.setAttribute('aria-label','Meeple '+color);b.setAttribute('aria-pressed',String(color===v11chosen));b.append(im);root.append(b);}rduMeepleProfile.sync(v11chosen);$('v11NotifyGames').checked=v11hub.mood.prefs.games!==false;$('v11NotifyEvents').checked=v11hub.mood.prefs.events!==false;rdu143AvatarChoice.value=v11hub.mood.prefs.avatarChoice||'photo';rdu143RenderProfileAvatar();}
+const v11profileBox=v11node('section');v11profileBox.innerHTML='<h3>My meeple & notifications</h3><label><input id="v11NotifyGames" type="checkbox"> Game request notifications</label><label><input id="v11NotifyEvents" type="checkbox"> Event change notifications</label><button type="button" id="v11SavePrefs">Save preferences</button>';$('avatarControls').after(v11profileBox);let v11chosen='';function v11profileExtra(){if(!v11hub)return;v11chosen=v11hub.mood.color;rduMeepleProfile.sync(v11chosen);$('v11NotifyGames').checked=v11hub.mood.prefs.games!==false;$('v11NotifyEvents').checked=v11hub.mood.prefs.events!==false;rdu143AvatarChoice.value=v11hub.mood.prefs.avatarChoice||'photo';rdu143RenderProfileAvatar();}
 const rdu143AvatarChoice=v11node('select');
 rdu143AvatarChoice.add(new Option('Profile photograph when available','photo'));
 rdu143AvatarChoice.add(new Option('Show my meeple','meeple'));
@@ -1300,12 +1300,15 @@ showAvatar=function(value){
 };
 function rduMeeplePicker(onPick, optional=false) {
   const details = v11node('details',undefined,'rduMeeplePicker');
-  const summary = v11node('summary',optional?'Choose a meeple (optional)':'Illustrated meeples');
+  const summary = v11node('summary',optional?'Choose a meeple (optional)':'Meeples');
   const label = v11node('label','Collection ');
   const group = v11node('select');
   group.add(new Option('All collections',''));
   for (const title of Object.keys(rduMeepleGroups)) group.add(new Option(title));
   label.append(group);
+  const standardColors=['Red','Orange','Yellow','Lime','Green','Teal','Sky Blue','Blue','Purple','Pink','Brown','White'];
+  const standard=new Map(V11_COLORS.map((color,index)=>[color,standardColors[index]]));
+  group.add(new Option('Standard colors','standard'));
   const grid = v11node('div',undefined,'rduMeepleGrid');
   const selected = v11node('p');
   selected.setAttribute('aria-live','polite');
@@ -1319,7 +1322,8 @@ function rduMeeplePicker(onPick, optional=false) {
   let value = '';
   function sync(next) {
     value = next;
-    selected.textContent = rduMeepleOptions.has(value) ? 'Selected: '+rduMeepleOptions.get(value) : 'No illustrated meeple selected';
+    const name=rduMeepleOptions.get(value)||standard.get(value);
+    selected.textContent = name ? 'Selected: '+name : 'No meeple selected';
     for (const button of grid.querySelectorAll('button[data-meeple]')) {
       button.setAttribute('aria-pressed',String(button.dataset.meeple===value));
     }
@@ -1327,11 +1331,14 @@ function rduMeeplePicker(onPick, optional=false) {
   function render() {
     grid.replaceChildren();
     if (!details.open) return;
-    if (!rdu143MeepleAccessState) return;
-    const choices=group.value?rduMeepleGroups[group.value]:rduMeepleOptions;
-    const unlockedIds=new Set(rdu143MeepleAccessState.unlocked);
+    const access=rdu143MeepleAccessState;
+    const unlockedIds=new Set(access?.unlocked||[]);
+    const illustrated=access&&group.value!=='standard'
+      ? [...(group.value?rduMeepleGroups[group.value]:rduMeepleOptions)] : [];
+    illustrated.sort(([a],[b])=>Number(unlockedIds.has(a))-Number(unlockedIds.has(b)));
+    const choices=group.value&&group.value!=='standard'?illustrated:[...illustrated,...standard];
     for (const [id,name] of choices) {
-      const unlocked=unlockedIds.has(id);
+      const unlocked=standard.has(id)||unlockedIds.has(id);
       if(!name.toLowerCase().includes(search.value.trim().toLowerCase())||
         (filter.value==='unlocked'&&!unlocked)||(filter.value==='locked'&&unlocked))continue;
       const button = v11btn(name,()=>{onPick(id);sync(id);});
@@ -1362,9 +1369,7 @@ function rduMeeplePicker(onPick, optional=false) {
 const rduMeepleProfile = rduMeeplePicker(choice=>{
   v11chosen=choice;
   rdu143DrawAvatarPreview();
-  for (const button of $('v11Palette').children) button.setAttribute('aria-pressed','false');
 });
-$('v11Palette').after(rduMeepleProfile.details);
 const rduMeepleStyle = v11node('style',`
 .rduMeeplePicker{margin:.65rem 0}.rduMeeplePicker summary{cursor:pointer}
 .rduMeepleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:.45rem;margin:.5rem 0}
@@ -2199,7 +2204,7 @@ function rduOpenOfficerLogs(){
 }
 const v13logAdmin=v11node('div',undefined,'v103adminSection');v13logAdmin.hidden=true;adminRoot.append(v13logAdmin);adminSections.push(v13logAdmin);adminTiles.append(v103tile(['','▤','Game Log Manager'],()=>{adminTiles.hidden=true;adminBack.hidden=false;for(const s of adminSections)s.hidden=s!==v13logAdmin;v13logAdminRender();}));
 function v13selectOptions(items,value,placeholder){const el=v11node('select');if(placeholder)el.add(new Option(placeholder,''));for(const r of items)el.add(new Option(r.name,r.id));el.value=value||'';return el;}
-async function rduRenderPlayReviews(root, reload){
+async function rduRenderPlayReviews(root, reload, reviewSessionID){
   root.textContent='Loading submissions…';
   try{
     const {items}=await w9api('playReviewV101',{operation:'list'});
@@ -2236,12 +2241,16 @@ async function rduRenderPlayReviews(root, reload){
         }
         row.append(actions);
         block.append(row);
+        if(item.id===reviewSessionID){
+          row.tabIndex=-1;
+          requestAnimationFrame(()=>{if(row.isConnected){row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}});
+        }
       }
       root.append(block);
     }
   }catch(error){root.textContent=error.message;}
 }
-async function v13logAdminRender(){if(w9role!=='Admin')return;const seq=++v13logSeq,root=v13logAdmin;root.replaceChildren(v11node('h2','Game Log Manager'),v11node('p','Review, add, edit or permanently delete game sessions and player results. Corrections update rankings; already earned badges stay earned.'),v11node('p','Loading…'));try{const r=await w9api('listLogsV13',{options:true});if(seq!==v13logSeq||root.hidden)return;v13LogOptions={games:r.games,members:r.members};const q=v11node('input'),date=v11node('input'),list=v11node('div'),msg=v11node('p');q.type='search';q.placeholder='Game, player, session number';date.type='date';v13LogOffset=0;const form=v11node('form');form.append(q,date,v11btn('Search',()=>load(0)),v11btn('Add historical game',()=>v13editLog(null,null,()=>load(0))));form.onsubmit=e=>{e.preventDefault();load(0);};root.replaceChildren(v11node('h2','Game Log Manager'),v11node('p','Permanent deletions cannot be undone. Back up your spreadsheet first.'),form,msg,list);const reviews=v11node('section');form.before(reviews);void rduRenderPlayReviews(reviews,v13logAdminRender);let ticket=0;function draw(z){list.replaceChildren();msg.textContent=`${z.total} sessions · showing ${z.items.length} from ${z.total? v13LogOffset+1:0}`;for(const x of z.items){const c=v11node('article',undefined,'record');c.append(v11node('h3',x.name),v11node('p',`${x.date} · #${x.code||'legacy'} · ${x.mode||'Competitive'} · ${x.status==='Did Not Finish'?'Did Not Finish':x.players.length+' results'}`),v11btn('Edit session',()=>v13editLog(x,undefined,()=>load(v13LogOffset))),v11btn('Add player result',()=>v13editLog(x,null,()=>load(v13LogOffset))),v11btn('Delete session',()=>remove(x)));for(const p of x.players){const row=v11node('div',undefined,'v13logRow');row.append(v11node('span',`${p.name} · ${p.score===''?'No score':p.score} · ${p.result}${p.place?' · #'+p.place:''}`),v11btn('Edit',()=>v13editLog(x,p,()=>load(v13LogOffset))),v11btn('Delete',()=>remove(x,p)));c.append(row);}list.append(c);}if(v13LogOffset)list.append(v11btn('Previous 15',()=>load(Math.max(0,v13LogOffset-15))));if(v13LogOffset+15<z.total)list.append(v11btn('Next 15',()=>load(v13LogOffset+15)));}async function load(offset){const t=++ticket;msg.textContent='Loading logs…';try{const z=await w9api('listLogsV13',{query:q.value,date:date.value,offset});if(t!==ticket||seq!==v13logSeq)return;v13LogOffset=offset;draw(z);}catch(e){msg.textContent=e.message;}}async function remove(x,p){if(!confirm(`Permanently delete ${p?p.name+'’s result':'the entire session '+x.name}? This cannot be undone.`))return;try{await w9api(!p&&x.status==='Open'&&!x.players.length?'deleteUnrecordedLog':'deleteLogV13',{sessionID:x.id,resultID:p?.id,confirm:true});await load(v13LogOffset);}catch(e){msg.textContent=e.message;}}draw(r);}catch(e){root.replaceChildren(v11node('p',e.message),v11btn('Retry',v13logAdminRender));}}
+async function v13logAdminRender(reviewSessionID){if(w9role!=='Admin')return;const seq=++v13logSeq,root=v13logAdmin;root.replaceChildren(v11node('h2','Game Log Manager'),v11node('p','Review, add, edit or permanently delete game sessions and player results. Corrections update rankings; already earned badges stay earned.'),v11node('p','Loading…'));try{const r=await w9api('listLogsV13',{options:true});if(seq!==v13logSeq||root.hidden)return;v13LogOptions={games:r.games,members:r.members};const q=v11node('input'),date=v11node('input'),list=v11node('div'),msg=v11node('p');q.type='search';q.placeholder='Game, player, session number';date.type='date';v13LogOffset=0;const form=v11node('form');form.append(q,date,v11btn('Search',()=>load(0)),v11btn('Add historical game',()=>v13editLog(null,null,()=>load(0))));form.onsubmit=e=>{e.preventDefault();load(0);};root.replaceChildren(v11node('h2','Game Log Manager'),v11node('p','Permanent deletions cannot be undone. Back up your spreadsheet first.'),form,msg,list);const reviews=v11node('section');form.before(reviews);void rduRenderPlayReviews(reviews,v13logAdminRender,reviewSessionID);let ticket=0;function draw(z){list.replaceChildren();msg.textContent=`${z.total} sessions · showing ${z.items.length} from ${z.total? v13LogOffset+1:0}`;for(const x of z.items){const c=v11node('article',undefined,'record');c.append(v11node('h3',x.name),v11node('p',`${x.date} · #${x.code||'legacy'} · ${x.mode||'Competitive'} · ${x.status==='Did Not Finish'?'Did Not Finish':x.players.length+' results'}`),v11btn('Edit session',()=>v13editLog(x,undefined,()=>load(v13LogOffset))),v11btn('Add player result',()=>v13editLog(x,null,()=>load(v13LogOffset))),v11btn('Delete session',()=>remove(x)));for(const p of x.players){const row=v11node('div',undefined,'v13logRow');row.append(v11node('span',`${p.name} · ${p.score===''?'No score':p.score} · ${p.result}${p.place?' · #'+p.place:''}`),v11btn('Edit',()=>v13editLog(x,p,()=>load(v13LogOffset))),v11btn('Delete',()=>remove(x,p)));c.append(row);}list.append(c);}if(v13LogOffset)list.append(v11btn('Previous 15',()=>load(Math.max(0,v13LogOffset-15))));if(v13LogOffset+15<z.total)list.append(v11btn('Next 15',()=>load(v13LogOffset+15)));}async function load(offset){const t=++ticket;msg.textContent='Loading logs…';try{const z=await w9api('listLogsV13',{query:q.value,date:date.value,offset});if(t!==ticket||seq!==v13logSeq)return;v13LogOffset=offset;draw(z);}catch(e){msg.textContent=e.message;}}async function remove(x,p){if(!confirm(`Permanently delete ${p?p.name+'’s result':'the entire session '+x.name}? This cannot be undone.`))return;try{await w9api(!p&&x.status==='Open'&&!x.players.length?'deleteUnrecordedLog':'deleteLogV13',{sessionID:x.id,resultID:p?.id,confirm:true});await load(v13LogOffset);}catch(e){msg.textContent=e.message;}}draw(r);}catch(e){root.replaceChildren(v11node('p',e.message),v11btn('Retry',v13logAdminRender));}}
 function v13editLog(x,p,refresh){if(!v13LogOptions)return;const d=v11node('dialog',undefined,'v103dialog v13dialog'),game=v13selectOptions(v13LogOptions.games,x?.gameID,'Choose game'),date=v11node('input'),mode=v13selectOptions(['Competitive','Everybody Won','Everybody Lost','Team vs. Team'].map(x=>({id:x,name:x})),x?.mode||'Competitive'),order=v13selectOptions([{id:'high',name:'Highest score wins'},{id:'low',name:'Lowest score wins'},{id:'manual',name:'Manual win/loss / legacy placements'}],x?.order||'high'),member=v13selectOptions(v13LogOptions.members,p?.memberID,'Guest / choose member'),guest=v11node('input'),score=v11node('input'),result=v13selectOptions(['Win','Loss','Placed'].map(x=>({id:x,name:x})),p?.result||'Win'),place=v11node('input'),opinion=v13selectOptions(['like','neutral','dislike'].map(x=>({id:x,name:x})),p?.opinion,'No opinion'),status=v11node('p'),hasPlayer=!x||p!==undefined;date.type='date';date.value=x?.date||new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());guest.placeholder='Guest name';guest.value=p?.guest||'';score.type='number';score.step='any';score.value=p?.score??'';place.type='number';place.min='1';place.value=p?.place||'';if(p?.memberID&&!v13LogOptions.members.some(m=>m.id===p.memberID))member.add(new Option(p.name,p.memberID,true,true));if(x?.gameID&&!v13LogOptions.games.some(g=>g.id===x.gameID))game.add(new Option(x.name,x.gameID,true,true));const add=(label,el)=>{d.append(v11node('label',label),el);};d.append(v11node('h2',!x?'Add historical session':hasPlayer?'Edit player result':'Edit session'));add('Game',game);add('Date',date);add('Result type',mode);add('Score ranking',order);
 const teachers=new Set(x?.teachers||[]),didNotFinish=v11node('input');
 didNotFinish.type='checkbox';didNotFinish.checked=x?.status==='Did Not Finish';
@@ -3289,11 +3298,10 @@ for(const [name,title,refresh] of [
   rdu143Overview.append(details);
 }
 rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
-const rduProfileMeeples=v11details('Meeples');
-rduProfileMeeples.append($('v11Palette'),rduMeepleProfile.details,rdu143AvatarLabel,rdu143AvatarPreview,
+const rduProfileMeeples=rduMeepleProfile.details;
+rduProfileMeeples.append(rdu143AvatarLabel,rdu143AvatarPreview,
   v11btn('Save meeple preferences',()=>$('v11SavePrefs').click()));
 v11profileBox.querySelector('h3').textContent='Notifications';
-v11profileBox.querySelector('p.v11muted').remove();
 const rduProfileMusic=v11details('Music');
 rduProfileMusic.append(v11btn('Victory Song',rduEditVictorySong));
 const rduManagedMemberSong=v11btn('Victory Song',()=>rduEditVictorySong(v102member));
@@ -4812,14 +4820,25 @@ async function rduAddAlertApproval(row,sessionID){
     status.setAttribute('role','status');
     const approve=v11btn('Approve',async()=>{
       approve.disabled=true;
+      review.disabled=true;
       try{
         await w9api('playReviewV101',{operation:'approve',sessionID});
         v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');
         status.textContent='Approved.';
         approve.remove();
-      }catch(error){status.textContent=error.message;approve.disabled=false;}
+        review.remove();
+      }catch(error){status.textContent=error.message;approve.disabled=false;review.disabled=false;}
     });
-    row.append(approve,status);
+    const review=v11btn('Review',()=>{
+      if(w9role!=='Admin')return;
+      w9show('admin');
+      if(w9page!=='admin')return;
+      adminTiles.hidden=true;
+      adminBack.hidden=false;
+      for(const section of adminSections)section.hidden=section!==v13logAdmin;
+      void v13logAdminRender(sessionID);
+    });
+    row.append(approve,review,status);
   }catch{}
 }
 const rduNotesBeforeFeedback=v11renderNotes;
