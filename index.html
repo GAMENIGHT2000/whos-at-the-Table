@@ -3259,7 +3259,7 @@ const rdu143Profile=$('page-profile');
 const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs');
 rdu143Tabs.setAttribute('aria-label','My Profile sections');
 const rdu143Panels=new Map();
-const rdu143TabLabels=['Overview','Game Stats','Game History','My Achievements','Game Champions','My Games','Other Players','Customize Myself'];
+const rdu143TabLabels=['Overview','My Achievements','Other Players','Customize Myself'];
 const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
 rdu143ProfileHeading.textContent='My Profile';
 rdu143ProfileHeading.after(rdu143Tabs);
@@ -3270,12 +3270,32 @@ for(const label of rdu143TabLabels){
   rdu143Tabs.append(button);
   rdu143Profile.append(panel);
 }
-const rdu143Panel=label=>rdu143Panels.get(label).panel;
+const rdu143OverviewSections=new Map();
+const rdu143Panel=label=>rdu143Panels.get(label)?.panel||rdu143OverviewSections.get(label).panel;
 const rdu143Overview=rdu143Panel('Overview');
 const rdu143Customize=rdu143Panel('Customize Myself');
 rdu143Overview.append($('profileName'),v112title,$('avatar'));
+for(const [name,title,refresh] of [
+  ['Game Stats','Game Stats',panel=>rdu143ProfileSummary(panel,'Game Stats')],
+  ['Game Champions','Championships',()=>rduRenderProfileChampionships()],
+  ['My Games','My Games'],
+  ['Game History','History',panel=>rdu143ProfileSummary(panel,'Game History')],
+]){
+  const details=v11details(title),panel=v11node('div');
+  details.open=name==='Game Stats';
+  details.append(panel);
+  if(refresh)details.ontoggle=()=>{if(details.open&&w9role)refresh(panel);};
+  rdu143OverviewSections.set(name,{details,panel,refresh});
+  rdu143Overview.append(details);
+}
 rdu143Customize.append($('avatarControls'),v11profileBox,$('profileStatus'),$('profileForm'),$('reloadProfile'),$('privacyForm'),v11links);
-const rduVictoryProfileButton=v11btn('Victory Song',rduEditVictorySong);
+const rduProfileMeeples=v11details('Meeples');
+rduProfileMeeples.append($('v11Palette'),rduMeepleProfile.details,rdu143AvatarLabel,rdu143AvatarPreview,
+  v11btn('Save meeple preferences',()=>$('v11SavePrefs').click()));
+v11profileBox.querySelector('h3').textContent='Notifications';
+v11profileBox.querySelector('p.v11muted').remove();
+const rduProfileMusic=v11details('Music');
+rduProfileMusic.append(v11btn('Victory Song',rduEditVictorySong));
 const rduManagedMemberSong=v11btn('Victory Song',()=>rduEditVictorySong(v102member));
 rduManagedMemberSong.hidden=true;
 memberForm.append(rduManagedMemberSong);
@@ -3284,7 +3304,6 @@ v102editMember=function(member=null){
   rduEditMemberBeforeSong(member);
   rduManagedMemberSong.hidden=w9role!=='Admin'||member?.status!=='Approved';
 };
-rduVictoryProfileButton.classList.add('primary');
 v13moodDialog.querySelector('h2').after(v11btn('Victory Song',rduEditVictorySong));
 adminTiles.append(v11btn('Game Songs',()=>{
   if(w9role==='Admin')void rduEditGameSongs();
@@ -3475,7 +3494,7 @@ if(rdu143PrivacyHeading){
 }
 rdu143PrivacyDetails.append($('privacyForm'));
 rdu143Customize.append(rdu143PrivacyDetails);
-rdu143Customize.prepend(rduVictoryProfileButton);
+rdu143Customize.prepend(rduProfileMeeples,v11btn('Mood',v13openMood),rduProfileMusic);
 
 for(const [label,page] of [['Favorites','favorites'],['Owned','collection'],['Played','played'],['Can teach','teach']]){
   rdu143Games.append(v11btn(label,()=>w9show(page)));
@@ -3623,8 +3642,6 @@ async function rdu143RenderRewardManager(){
     rdu143RewardManager.append(status);
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
-const rdu143Summary=v11node('div');
-rdu143Overview.append(rdu143Summary);
 let rdu143SelectedTab='Overview';
 function rdu143OpenMemberProfile(id){
   return w9run(async()=>{
@@ -3791,7 +3808,7 @@ function rdu143HistoryEntry(row,history){
   return card;
 }
 async function rdu143ProfileSummary(panel,label){
-  const epoch=w9epoch,history=label==='Game History',overview=label==='Overview';
+  const epoch=w9epoch,history=label==='Game History';
   const form=v11node('form'),content=v11node('div'),list=v11node('div'),status=v11node('p');
   const select=(label,options)=>{
     const field=v11node('label',label),input=v11node('select');
@@ -3800,7 +3817,7 @@ async function rdu143ProfileSummary(panel,label){
     return input;
   };
   panel.replaceChildren();
-  const period=!history&&!overview?select('Period',[['All-Time','all-time'],['Season','season'],['Yearly','year']]):null;
+  const period=!history?select('Period',[['All-Time','all-time'],['Season','season'],['Yearly','year']]):null;
   const historyType=history?select('History',[['Games I Played','played'],['Games I Logged','logged']]):null;
   const mode=history?select('Game type',[['All modes',''],['Competitive','Competitive'],['Cooperative win','Everybody Won'],
     ['Cooperative loss','Everybody Lost'],['Team vs. Team','Team vs. Team']]):null;
@@ -3818,7 +3835,7 @@ async function rdu143ProfileSummary(panel,label){
   const more=v11btn('Show more',()=>load(offset));
   more.hidden=true;
   status.setAttribute('role','status');
-  if(!overview)panel.append(form);
+  panel.append(form);
   panel.append(content,status,list,more);
   let sequence=0,offset=0;
   async function load(start=0){
@@ -3827,33 +3844,19 @@ async function rdu143ProfileSummary(panel,label){
     if(!start)list.replaceChildren();
     try{
       const response=await w9api('rdu143ProfileActivity',{
-        period:period?.value,view:overview?'summary':history?'history':'games',query:search.value,offset:start,
+        period:period?.value,view:history?'history':'games',query:search.value,offset:start,
         logOnly:historyType?.value==='logged',mode:mode?.value,outcome:outcome?.value,
         from:from?.value,to:to?.value,ascending:direction?.value==='oldest'
       });
       if(epoch!==w9epoch||ticket!==sequence)return;
-      const {summary,memberSince,role,streaks,leadingWin,leadingLoss,rows=[],total=0}=response;
+      const {summary,streaks,leadingWin,leadingLoss,rows=[],total=0}=response;
       if(!history&&!start){
         content.replaceChildren();
-        if(overview)content.append(v11node('p',(role==='Admin'?'President':role)+(memberSince?' · Member since '+String(memberSince).slice(0,10):'')));
         content.append(rdu143StatCards(summary));
-        if(overview){
-          if(response.rank)content.append(v11node('p','Current season rank #'+response.rank));
-          for(const distinction of response.distinctions||[])content.append(v11node('p','Temporary distinction · '+distinction));
-          for(const [title,rows] of [['Recent achievements',response.recentAwards],['Recent Game Champion badges',response.recentChampions]]){
-            if(!rows?.length)continue;
-            content.append(v11node('h3',title),...rows.map(row=>v11node('p',row.name+(row.date?' · '+row.date:''))));
-          }
-          content.append(v11btn('Browse achievements',()=>rdu143ShowProfileTab('My Achievements')),
-            v11btn('Browse history',()=>rdu143ShowProfileTab('Game History')));
-        }
-
-        if(!overview){
-          content.append(v11node('p','Unique games played '+summary.uniquePlayed+' · Unique games won '+summary.uniqueWon+' · Sessions logged '+summary.logged));
-          for(const [name,key] of [['Competitive','competitive'],['Cooperative','cooperative'],['Team vs. Team','team']]){
-            const stats=summary[key];
-            content.append(v11node('h3',name),rdu143StatCards(stats));
-          }
+        content.append(v11node('p','Unique games played '+summary.uniquePlayed+' · Unique games won '+summary.uniqueWon+' · Sessions logged '+summary.logged));
+        for(const [name,key] of [['Competitive','competitive'],['Cooperative','cooperative'],['Team vs. Team','team']]){
+          const stats=summary[key];
+          content.append(v11node('h3',name),rdu143StatCards(stats));
         }
         if(streaks){
           content.append(v11node('h3','Continuous streaks'),
@@ -3866,7 +3869,7 @@ async function rdu143ProfileSummary(panel,label){
       }
       for(const row of rows)list.append(rdu143HistoryEntry(row,history));
       offset=start+rows.length;more.hidden=offset>=total;
-      status.textContent=!overview&&!total?'No matching games.':'';
+      status.textContent=!total?'No matching games.':'';
     }catch(error){if(epoch===w9epoch&&ticket===sequence)status.textContent=error.message;}
   }
   form.onsubmit=event=>{event.preventDefault();load();};
@@ -3967,16 +3970,24 @@ async function rduRenderProfileChampionships(){
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
 function rdu143ShowProfileTab(label){
+  const section=rdu143OverviewSections.get(label);
+  if(section)label='Overview';
   rdu143SelectedTab=label;
   for(const [name,{button,panel}] of rdu143Panels){
     const active=name===label;
     button.setAttribute('aria-pressed',String(active));
     panel.hidden=!active;
   }
-  if(label==='Overview')rdu143ProfileSummary(rdu143Summary,label);
-  if(['Game Stats','Game History'].includes(label))rdu143ProfileSummary(rdu143Panel(label),label);
+  if(label==='Overview'){
+    for(const entry of rdu143OverviewSections.values()){
+      if(entry.details.open)entry.refresh?.(entry.panel);
+    }
+    if(section){
+      section.details.open=true;
+      section.details.scrollIntoView({block:'nearest'});
+    }
+  }
   if(label==='My Achievements')w9loadAwards();
-  if(label==='Game Champions')rduRenderProfileChampionships();
   if(label==='Other Players')rduRenderOtherPlayers();
   if(label==='Customize Myself'){rdu143RenderRequests();rdu143PushPreferences(rdu143PushProfile);}
 }
@@ -3996,6 +4007,7 @@ w9show=function(page){
 };
 const rdu143Style=v11node('style',`
 .rdu143ProfileTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:.3rem 0 .65rem}
+@media(max-width:480px){.rdu143ProfileTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rdu143ProfileTabs button{min-width:0;min-height:44px;padding:.4rem .2rem;white-space:normal}
 @media(max-width:480px){.rdu143ProfileTabs button.secondary{font-size:.72rem;padding:.35rem .1rem;overflow-wrap:anywhere}}
 .rdu143ProfileTabs [aria-pressed=true]{background:var(--primary);color:#171421}
