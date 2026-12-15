@@ -1,3 +1,5 @@
+import {playQuestRewardSound} from './quest-welcome.mjs';
+
 const styles={Common:'standard',Rare:'rare',Epic:'achievement',Legendary:'construction'};
 const feet=[[218,1047],[540,1052],[862,1047],[190,1313],[540,1318],[890,1311]];
 const art=file=>new URL('./quest-post-office-art/'+file+'.png',import.meta.url).href;
@@ -105,6 +107,7 @@ export async function openQuestInbox(api){
    const {reward}=await api({operation:'open',chestID:chest.id});
    if(!dialog.isConnected)return;
    closed.remove();await opening(scene,type);
+   if(dialog.open)playQuestRewardSound();
    scene.append(image('parcel_'+type+'_open_v1','quest-open-chest'));
    const icon=rewardArt(reward,type);
    if(icon)scene.append(image(icon,'quest-reward-picture'));

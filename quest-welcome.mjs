@@ -20,6 +20,22 @@ function tap() {
   tone.stop(time + 0.06);
 }
 
+export function playQuestRewardSound() {
+  if (context?.state !== 'running') return;
+  for (const [index, frequency] of [523.25, 659.25, 783.99].entries()) {
+    const start = context.currentTime + index * 0.065;
+    const tone = context.createOscillator();
+    const volume = context.createGain();
+    tone.frequency.value = frequency;
+    volume.gain.setValueAtTime(0.001, start);
+    volume.gain.exponentialRampToValueAtTime(0.045, start + 0.012);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+    tone.connect(volume).connect(context.destination);
+    tone.start(start);
+    tone.stop(start + 0.16);
+  }
+}
+
 document.addEventListener('click', event => {
   if (event.target.closest('button, a[href]')?.closest('dialog[aria-label="Quest Post Office"], .quest-welcome')) tap();
 });
