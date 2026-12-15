@@ -35,7 +35,7 @@ export async function openQuestChestAdmin(api){
  document.body.append(dialog);dialog.showModal();
  try{
   let {settings,defaults,version,draftRevision,hasDraft}=await api({operation:'read'});
-  const summary=make('p');const explain=make('p','Publishing changes the reward settings. Game Log approval and player chest delivery are not yet connected.');
+  const summary=make('p');const explain=make('p','Approved Game Log reviews grant Quest chests. Players collect them from More → Quest Post Office. Publishing affects future approvals.');
   const editor=make('div');
   const tabs=make('div');
   const footer=make('div');

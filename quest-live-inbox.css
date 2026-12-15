@@ -1,0 +1,19 @@
+.quest-inbox{width:min(94vw,28rem);max-height:92svh;overflow:auto;padding:.7rem}
+.quest-inbox header,.quest-inbox nav{display:flex;align-items:center;justify-content:space-between;gap:.3rem}
+.quest-inbox header h2{margin:.25rem 0}
+.quest-inbox-status{margin:.3rem 0;min-height:1.5em}
+.quest-table-scene,.quest-closeup-scene{position:relative;width:min(100%,360px);aspect-ratio:9/16;margin:0 auto .5rem;background-size:100% 100%;background-repeat:no-repeat}
+.quest-table-scene{background-image:url('./quest-post-office-art/post_office_empty_v1.png')}
+.quest-closeup-scene{background-image:url('./quest-post-office-art/post_office_table_closeup_v1.png')}
+.quest-table-scene img,.quest-closeup-scene img{object-fit:contain;pointer-events:none;image-rendering:pixelated}
+.quest-postmaster,.quest-post-table,.quest-post-parcel,.quest-selected-chest,.quest-open-chest,.quest-reward-picture,.quest-opening{position:absolute}
+.quest-postmaster{left:14.44%;top:16.15%;width:71.11%;height:28.33%}
+.quest-post-table{left:0;top:43.75%;width:100%;height:50%}
+.quest-post-parcel{left:var(--x);top:var(--y);transform:translate(-50%,-100%);width:27%;height:13%;min-height:44px;padding:0;background:transparent;border:0}
+.quest-post-parcel img{width:100%;height:100%;object-fit:contain}
+.quest-post-parcel span{position:absolute;bottom:-.55em;left:0;right:0;margin:auto;width:max-content;padding:0 .25em;background:#251722;color:#ffeab1;border-radius:.3em;font-size:.7rem}
+.quest-selected-chest,.quest-opening{left:14.8%;top:28.125%;width:70.37%;height:39.58%}
+.quest-opening{background-size:400% 300%;background-repeat:no-repeat;image-rendering:pixelated}
+.quest-open-chest{left:4%;top:34%;width:43%;height:29%}
+.quest-reward-picture{left:54%;top:35%;width:32%;height:26%}
+.quest-inbox nav button,.quest-inbox>section>button{min-height:44px}
