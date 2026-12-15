@@ -1,5 +1,31 @@
 const assets = new URL('./quest-welcome-art/', import.meta.url);
-const song = new Audio(new URL('welcome.mp3', assets));
+const welcomeTrack = new URL('welcome.mp3', assets).href;
+const backgroundTrack = new URL('clockwork-village.mp3', assets).href;
+const song = new Audio(welcomeTrack);
+
+export function attachQuestBackground(dialog, header) {
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.textContent = 'Play background music';
+  play.hidden = true;
+  header.append(play);
+
+  function startBackground() {
+    if (!dialog.open) return;
+    song.src = backgroundTrack;
+    song.loop = true;
+    song.play().then(() => { play.hidden = true; }, () => { play.hidden = false; });
+  }
+
+  play.onclick = startBackground;
+  if (song.ended || song.paused) startBackground();
+  else song.addEventListener('ended', startBackground, {once: true});
+
+  dialog.addEventListener('close', () => {
+    song.removeEventListener('ended', startBackground);
+    if (song.src === backgroundTrack) song.pause();
+  }, {once: true});
+}
 let context;
 let active;
 
@@ -77,6 +103,8 @@ export function openQuestWelcome(enterQuest, preview = false) {
   function playFilm() {
     video.play().then(() => { film.hidden = true; }, () => { film.hidden = false; });
   }
+  if (song.src !== welcomeTrack) song.src = welcomeTrack;
+  song.loop = false;
   if (song.ended || preview) song.currentTime = 0;
   sound.onclick = playSong;
   film.onclick = playFilm;

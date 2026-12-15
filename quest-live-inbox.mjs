@@ -1,4 +1,4 @@
-import {playQuestRewardSound} from './quest-welcome.mjs';
+import {attachQuestBackground, playQuestRewardSound} from './quest-welcome.mjs';
 
 const styles={Common:'standard',Rare:'rare',Epic:'achievement',Legendary:'construction'};
 const feet=[[218,1047],[540,1052],[862,1047],[190,1313],[540,1318],[890,1311]];
@@ -68,6 +68,7 @@ export async function openQuestInbox(api){
  header.append(title,button('Close',()=>dialog.close()));
  dialog.append(header,status,content);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ attachQuestBackground(dialog,header);
  let page=0,data,busy=false;
  async function load(){
   data=await api({operation:'list'});
