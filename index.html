@@ -3676,7 +3676,25 @@ function rduAttachSubmittedVictorySong(dialog,done,sessionID,requestID){
   dialog.insertBefore(status,done);
   dialog.insertBefore(play,done);
   dialog.insertBefore(stop,done);
-  play.click();
+  play.disabled=true;
+  void (async()=>{
+    try{
+      ({song}=await w9api('victorySongs',{operation:'submissionOffer',sessionID,requestID}));
+      if(!song){
+        status.textContent='No Victory Song is available for this result.';
+        play.hidden=true;
+      }else if(song.provider==='voiceMonkey'){
+        status.textContent='Your Victory Song is ready on Game Night Dot.';
+        play.disabled=false;
+      }else{
+        play.disabled=false;
+        play.click();
+      }
+    }catch(error){
+      status.textContent=error.message;
+      play.disabled=false;
+    }
+  })();
 }
 
 const rdu143Requests=v11node('section');
