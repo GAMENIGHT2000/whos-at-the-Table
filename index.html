@@ -2144,7 +2144,31 @@ window.addEventListener('hashchange',rduSyncQuestPage);
 async function rduOpenQuestInbox(page){
   try{
     const {openQuestInbox}=await import('./quest-live-inbox.mjs');
-    if(page.isConnected)await openQuestInbox(fields=>w9api('questRewardInbox',fields),page,rduLeaveQuest);
+    if(!page.isConnected)return;
+    if(new URLSearchParams(location.search).get('questApprovalPilot')==='1'){
+      const user=auth.currentUser;
+      if(w9role!=='Admin'||!user)throw Error('Sign in as President to open the Quest approval pilot.');
+      const pilot=async fields=>{
+        const idToken=await user.getIdToken();
+        if(auth.currentUser!==user)throw Error('Account changed. Reopen Quest.');
+        const response=await fetch('https://quest-approval-pilot---rdu-game-night-reads-6scy3pgqwa-uc.a.run.app',{
+          method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+          body:JSON.stringify({action:'questApprovalPilot',idToken,...fields}),signal:AbortSignal.timeout(30000)
+        });
+        const result=await response.json();
+        if(!response.ok||!result.success)throw Error(result.error||'Quest pilot is unavailable.');
+        return result;
+      };
+      const status=v11node('p','Approving a test game in the private Quest pilot…');
+      status.setAttribute('role','status');
+      page.append(status);
+      await pilot({operation:'approve'});
+      if(!page.isConnected)return;
+      status.textContent='Quest approval pilot · Test rewards';
+      await openQuestInbox(pilot,page,rduLeaveQuest);
+      return;
+    }
+    await openQuestInbox(fields=>w9api('questRewardInbox',fields),page,rduLeaveQuest);
   }catch(error){
     if(page.isConnected)page.append(v11node('p',error.message),v11btn('Back to RDU',rduLeaveQuest));
   }
