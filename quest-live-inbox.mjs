@@ -56,18 +56,18 @@ async function opening(scene,type){
  try{await sprite.animate(frames,{duration:1380,fill:'forwards'}).finished;}catch{}
  sprite.remove();
 }
-export async function openQuestInbox(api){
+export async function openQuestInbox(api,host,exitQuest){
  if(!document.querySelector('link[data-quest-inbox]')){
   const css=node('link');css.rel='stylesheet';css.href=new URL('./quest-live-inbox.css',import.meta.url).href;css.dataset.questInbox='';document.head.append(css);
  }
- const dialog=node('dialog','','quest-inbox');
+ const dialog=node('section','','quest-inbox');
  dialog.setAttribute('aria-label','Quest Post Office');
  const title=node('h2','Quest Post Office'), status=node('p','Loading your chests…','quest-inbox-status');
  status.setAttribute('role','status');
  const header=node('header'),content=node('section');
- header.append(title,button('Close',()=>dialog.close()));
+ header.append(title,button('Back to RDU',exitQuest));
  dialog.append(header,status,content);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});host.append(dialog);header.querySelector('button').focus({preventScroll:true});
  attachQuestBackground(dialog,header);
  let page=0,data,busy=false;
  async function load(){
@@ -108,7 +108,7 @@ export async function openQuestInbox(api){
    const {reward}=await api({operation:'open',chestID:chest.id});
    if(!dialog.isConnected)return;
    closed.remove();await opening(scene,type);
-   if(dialog.open)playQuestRewardSound();
+   if(dialog.isConnected)playQuestRewardSound();
    scene.append(image('parcel_'+type+'_open_v1','quest-open-chest'));
    const icon=rewardArt(reward,type);
    if(icon)scene.append(image(icon,'quest-reward-picture'));

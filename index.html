@@ -349,7 +349,7 @@ function w9empty(root,text){root.replaceChildren(w9el('p',text));}
 async function w9api(action,fields={}){const user=auth.currentUser,epoch=w9epoch;if(!user)throw Error('Sign in first.');const r=await adminApi(action,fields,user);if(epoch!==w9epoch||auth.currentUser?.uid!==user.uid)throw Error('Account changed.');return r;}
 async function w9run(fn){if(w9busy)return;const epoch=w9epoch;w9busy=true;$('pageNotice').textContent='Working…';try{await fn();if(epoch===w9epoch&&$('pageNotice').textContent==='Working…')$('pageNotice').textContent='Ready.';}catch(e){if(epoch===w9epoch)$('pageNotice').textContent=e.message;}finally{if(epoch===w9epoch)w9busy=false;}}
 function w9reset(){$("homeAddress").value="";$("myTitle").value="";v101lookup++;v10seq++;v10panel.hidden=true;v101session="";v101players=[];$("playerRows").replaceChildren();$("sessionSelect").replaceChildren(new Option("Choose session",""));$("sessionExp").replaceChildren();w9playRequest='';w9epoch++;w9busy=false;w9role='';w9games=[];w9eventsCache=[];w9awardsCache=[];$('homeNav').hidden=true;$('adminLink').hidden=true;for(const id of ['directoryList','leaderList','awardList','favoritesList','teachList','playedList','historyList','eventsList','discordLink','privacyOptions','pageNotice'])$(id).replaceChildren();for(const id of ['privacyForm','playForm','markForm','eventForm','awardForm','discordForm','metaForm'])$(id).reset();for(const id of ['eventEdit','awardEdit','awardMember','metaGame','playGame'])$(id).replaceChildren(new Option(id==='eventEdit'?'New event':id==='awardEdit'?'New achievement':'Choose','')); document.querySelector('.hero').hidden=false;$('publicEvents').hidden=false;$('publicDiscord').hidden=false;for(const e of document.querySelectorAll('#dashboard .view'))e.hidden=true;}
-function w9approved(role){$('page-library').prepend(v10panel);w9role=role;$('adminLink').hidden=role!=='Admin';$('homeNav').hidden=false;document.querySelector('.hero').hidden=true;$('publicEvents').hidden=true;$('publicDiscord').hidden=true;const gameLink=v14gameLink();if(gameLink){w9show('library');v10open(gameLink);}else if(new URLSearchParams(location.search).get('game'))w9show('log');else w9show('home');}
+function w9approved(role){$('page-library').prepend(v10panel);w9role=role;queueMicrotask(rduSyncQuestPage);$('adminLink').hidden=role!=='Admin';$('homeNav').hidden=false;document.querySelector('.hero').hidden=true;$('publicEvents').hidden=true;$('publicDiscord').hidden=true;const gameLink=v14gameLink();if(gameLink){w9show('library');v10open(gameLink);}else if(new URLSearchParams(location.search).get('game'))w9show('log');else w9show('home');}
 function w9show(page){if(!w9busy){v10seq++;v10panel.hidden=true;}if(!w9role||page==='admin'&&w9role!=='Admin')return;w9page=page;for(const e of document.querySelectorAll('#dashboard .view'))e.hidden=e.id!==(page==='admin'?'admin':'page-'+page);$('pageNotice').textContent='';window.scrollTo(0,0);if(page==='admin'){return;}if(page==='profile'){loadProfile();w9run(w9privacy);return;}if(page==='collection'){loadGames();return;}if(page==='library'){loadLibrary();return;}if(page==='home')return;w9run(async()=>{if(page==='events'||page==='discord'){const r=await w9api('events');w9renderEvents($('eventsList'),r.events,true);w9discord($('discordLink'),r.discord);}if(page==='directory'){const r=await w9api('directory'),root=$('directoryList');root.replaceChildren();for(const m of r.members){const c=w9card(root,m.displayName,[m.role==='Admin'?'President':m.role==='Member'?'Game Night Member':m.role,m.title].filter(Boolean).join(" · "));c.dataset.v11Member=m.memberID||'';if(m.avatar){const img=w9el('img');img.src=m.avatar;img.width=64;img.height=64;img.alt='Profile picture';c.prepend(img);}for(const k of ['bio','bggUsername','discordUsername','email','phone'])if(m[k])c.append(w9el('p',w9labels[w9fields.indexOf(k)]+': '+m[k]));if(m.collection)c.append(w9el('p','Collection: '+m.collection.join(', ')));if(m.stats)c.append(w9el('p',`${m.stats.plays} plays · ${m.stats.wins} wins`));}if(!r.members.length)w9empty(root,'No members.');}if(page==='leaderboards'){await v101leaders();}if(page==='achievements')await w9loadAwards();if(page==='favorites'||page==='teach'){const r=await w9api('listGames'),root=$(page==='favorites'?'favoritesList':'teachList');root.replaceChildren();r.games.filter(g=>page==='favorites'?g.favorite:g.canTeach).forEach(g=>{const c=w9card(root,g.name);if(/^https:\/\//.test(g.image||'')){const im=w9el('img');im.src=g.image;im.alt='';im.loading='lazy';im.className='v102avatar';c.prepend(im);}});if(!root.children.length)w9empty(root,'Nothing here yet. Add games in My Collection.');}if(page==='history'||page==='played')await w9activity();if(page==='log'){const tracked=v14logGame;v14logGame=null;rduResetLogForm();const r=await w9api('listGroupLibrary');if(w9page!=='log')return;$('playGame').replaceChildren(new Option('Choose a game',''));libraryGames=r.games;renderLibrary();r.games.filter(g=>!g.isExpansion).forEach(g=>$('playGame').add(new Option(g.name,g.gameID)));
 if(tracked&&!Array.from($('playGame').options).some(option=>option.value===tracked.gameID))$('playGame').add(new Option(tracked.name,tracked.gameID));
 const requested=tracked?.gameID;
@@ -2106,18 +2106,55 @@ const v13more=$('v13MoreMenu');v13more.append($('tileGrid'));$('tileGrid').class
 for(const b of [...$('tileGrid').children])if(/^(My Achievements|Leaderboards|Log a Game)$/i.test(b.textContent.replace(/^[^a-z]+/i,'').trim()))b.hidden=true;
 const v13extra=v11node('div',undefined,'v13MoreMenu');v13more.append(v13extra);
 import {openQuestWelcome} from './quest-welcome.mjs';
-async function rduOpenQuestInbox(){
+let rduQuestPage, rduQuestPreviousFocus, rduQuestPreviousOverflow;
+function rduLeaveQuest(){
+  if(history.state?.rduQuestEntry)history.back();
+  else {
+    history.replaceState(history.state,'',location.pathname+location.search);
+    rduSyncQuestPage();
+  }
+}
+function rduSyncQuestPage(){
+  if(location.hash==='#quest'){
+    if(!w9role||rduQuestPage)return;
+    const page=document.createElement('main');
+    page.setAttribute('aria-label','RDU Quest');
+    page.style.cssText='position:fixed;inset:0;z-index:20000;max-width:none;width:100%;margin:0;padding:0;overflow:auto;background:#190f18;color:#fff3d1';
+    rduQuestPage=page;
+    rduQuestPreviousFocus=document.activeElement;
+    rduQuestPreviousOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    document.querySelector('main').inert=true;
+    document.body.append(page);
+    openQuestWelcome(()=>rduOpenQuestInbox(page),page,rduLeaveQuest);
+  }else if(rduQuestPage){
+    rduQuestPage.firstElementChild?.dispatchEvent(new Event('close'));
+    rduQuestPage.remove();
+    rduQuestPage=undefined;
+    document.querySelector('main').inert=false;
+    document.body.style.overflow=rduQuestPreviousOverflow;
+    rduQuestPreviousFocus?.focus({preventScroll:true});
+  }
+}
+function rduEnterQuest(){
+  if(location.hash!=='#quest')history.pushState({rduQuestEntry:true},'','#quest');
+  rduSyncQuestPage();
+}
+window.addEventListener('hashchange',rduSyncQuestPage);
+async function rduOpenQuestInbox(page){
   try{
     const {openQuestInbox}=await import('./quest-live-inbox.mjs');
-    await openQuestInbox(fields=>w9api('questRewardInbox',fields));
-  }catch(error){$('pageNotice').textContent=error.message;}
+    if(page.isConnected)await openQuestInbox(fields=>w9api('questRewardInbox',fields),page,rduLeaveQuest);
+  }catch(error){
+    if(page.isConnected)page.append(v11node('p',error.message),v11btn('Back to RDU',rduLeaveQuest));
+  }
 }
-function v13moreRender(){v13extra.replaceChildren();v13extra.append(v103tile(['','✦','Quest Post Office'],()=>openQuestWelcome(rduOpenQuestInbox)));for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['▤','Game Log Review',rduOpenOfficerLogs],['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
+function v13moreRender(){v13extra.replaceChildren();v13extra.append(v103tile(['','✦','Quest Post Office'],rduEnterQuest));for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['▤','Game Log Review',rduOpenOfficerLogs],['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
 // Dedicated five-button dock and equal-size header controls.
 Object.assign(v112iconPaths,{Games:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M12 12h.01M16 16h.01" stroke-width="3" stroke-linecap="round"/>',Awards:'<circle cx="12" cy="8" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',Rank:'<path d="M8 4h8v7a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 15v5M8 21h8"/>',More:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',Bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',Mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/>'});
 const v13awardNav=v11btn('',()=>w9show('achievements')),v13logNav=v11btn('',()=>w9show('log')),v13rankNav=v11btn('',()=>w9show('leaderboards')),v13moreNav=v11btn('',()=>w9show('more')),v13gamesNav=v11btn('',()=>w9show('library'));
 for(const [b,key,label] of [[v13awardNav,'Awards','Achievements'],[v13logNav,'Log','Log Game'],[v13rankNav,'Rank','Leaderboard'],[v13moreNav,'More','More'],[v11bell,'Bell','Alerts'],[v13gamesNav,'Games','Games'],[v111firstBtn,'First','Who’s First?']])v112navButton(b,key,label);
-v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);const questShortcut=v11btn('',()=>openQuestWelcome(rduOpenQuestInbox));
+v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);const questShortcut=v11btn('',rduEnterQuest);
 questShortcut.className='v13questShortcut';
 questShortcut.setAttribute('aria-label','RDU Quest');
 questShortcut.title='RDU Quest';

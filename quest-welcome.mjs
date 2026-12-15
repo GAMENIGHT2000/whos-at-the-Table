@@ -11,7 +11,7 @@ export function attachQuestBackground(dialog, header) {
   header.append(play);
 
   function startBackground() {
-    if (!dialog.open) return;
+    if (!dialog.isConnected) return;
     song.src = backgroundTrack;
     song.loop = true;
     song.play().then(() => { play.hidden = true; }, () => { play.hidden = false; });
@@ -63,18 +63,18 @@ export function playQuestRewardSound() {
 }
 
 document.addEventListener('click', event => {
-  if (event.target.closest('button, a[href]')?.closest('dialog[aria-label="Quest Post Office"], .quest-welcome')) tap();
+  if (event.target.closest('button, a[href]')?.closest('.quest-inbox, .quest-welcome')) tap();
 });
 
-export function openQuestWelcome(enterQuest, preview = false) {
-  if (active?.open) return;
-  const dialog = document.createElement('dialog');
+export function openQuestWelcome(enterQuest, host, exitQuest) {
+  if (active?.isConnected) return;
+  const dialog = document.createElement('section');
   active = dialog;
   dialog.className = 'quest-welcome';
   dialog.setAttribute('aria-label', 'Welcome to RDU Quest');
   dialog.innerHTML = `
     <style>
-      .quest-welcome {width:min(94vw,56rem);max-height:94dvh;padding:0;background:#190f18;color:#fff3d1;border:1px solid #bd9252;border-radius:14px}
+      .quest-welcome {width:100%;min-height:100%;padding:0;background:#190f18;color:#fff3d1;border:1px solid #bd9252;border-radius:14px}
       .quest-welcome::backdrop {background:#100912d9}
       .quest-welcome .quest-film {position:relative;display:grid;place-items:center;background:#160f19}
       .quest-welcome video {display:block;width:100%;height:min(73dvh,52rem);object-fit:contain}
@@ -86,7 +86,7 @@ export function openQuestWelcome(enterQuest, preview = false) {
     <div class="quest-controls">
       <button type="button" data-sound hidden>Play music</button>
       <button type="button" data-film hidden>Play video</button>
-      <button type="button" data-enter autofocus></button>
+      <button type="button" data-enter>Enter Quest</button><button type="button" data-exit>Back to RDU</button>
     </div>`;
   const video = dialog.querySelector('video');
   const title = dialog.querySelector('img');
@@ -105,23 +105,23 @@ export function openQuestWelcome(enterQuest, preview = false) {
   }
   if (song.src !== welcomeTrack) song.src = welcomeTrack;
   song.loop = false;
-  if (song.ended || preview) song.currentTime = 0;
+  if (song.ended) song.currentTime = 0;
   sound.onclick = playSong;
   film.onclick = playFilm;
   video.addEventListener('playing', () => { title.hidden = true; });
   video.addEventListener('ended', () => { title.hidden = false; });
-  next.textContent = preview ? 'Close preview' : 'Enter Quest';
   next.onclick = () => {
-    dialog.close();
-    if (!preview) enterQuest();
+    dialog.dispatchEvent(new Event('close'));
+    enterQuest();
   };
+  dialog.querySelector('[data-exit]').onclick = exitQuest;
   dialog.addEventListener('close', () => {
     video.pause();
     dialog.remove();
     if (active === dialog) active = undefined;
   }, {once: true});
-  document.body.append(dialog);
-  dialog.showModal();
+  host.append(dialog);
+  next.focus({preventScroll:true});
   playSong();
   playFilm();
 }
