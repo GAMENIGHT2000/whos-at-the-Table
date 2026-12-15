@@ -884,7 +884,7 @@ const rduQuestAdminTile=v103tile(['','⚔','Quest Administration'],async()=>{
     await openQuestChestAdmin(fields=>w9api('questChestAdmin',fields));
   }catch(error){$('pageNotice').textContent=error.message;}
 });
-adminTiles.append(rduQuestAdminTile,v103tile(['','✦','Preview Quest Welcome'],()=>{if(w9role==='Admin'&&auth.currentUser)openQuestWelcome(null,true);}));let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
+adminTiles.append(rduQuestAdminTile);let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
 async function v104sendRoom(action,id='',resource){
   const user=auth.currentUser;
   if(w9role!=='Admin'||!user)throw Error('Sign in as the President to control the game room.');
