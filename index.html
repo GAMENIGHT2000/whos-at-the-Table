@@ -884,7 +884,7 @@ const rduQuestAdminTile=v103tile(['','⚔','Quest Administration'],async()=>{
     await openQuestChestAdmin(fields=>w9api('questChestAdmin',fields));
   }catch(error){$('pageNotice').textContent=error.message;}
 });
-adminTiles.append(rduQuestAdminTile);let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
+adminTiles.append(rduQuestAdminTile,v103tile(['','✦','Preview Quest Welcome'],()=>{if(w9role==='Admin'&&auth.currentUser)openQuestWelcome(null,true);}));let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
 async function v104sendRoom(action,id='',resource){
   const user=auth.currentUser;
   if(w9role!=='Admin'||!user)throw Error('Sign in as the President to control the game room.');
@@ -2105,13 +2105,14 @@ const v13more=$('v13MoreMenu');v13more.append($('tileGrid'));$('tileGrid').class
 // Keep the legacy tile IDs for unread counters but present them as smaller rows.
 for(const b of [...$('tileGrid').children])if(/^(My Achievements|Leaderboards|Log a Game)$/i.test(b.textContent.replace(/^[^a-z]+/i,'').trim()))b.hidden=true;
 const v13extra=v11node('div',undefined,'v13MoreMenu');v13more.append(v13extra);
+import {openQuestWelcome} from './quest-welcome.mjs';
 async function rduOpenQuestInbox(){
   try{
     const {openQuestInbox}=await import('./quest-live-inbox.mjs');
     await openQuestInbox(fields=>w9api('questRewardInbox',fields));
   }catch(error){$('pageNotice').textContent=error.message;}
 }
-function v13moreRender(){v13extra.replaceChildren();v13extra.append(v103tile(['','✦','Quest Post Office'],rduOpenQuestInbox));for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['▤','Game Log Review',rduOpenOfficerLogs],['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
+function v13moreRender(){v13extra.replaceChildren();v13extra.append(v103tile(['','✦','Quest Post Office'],()=>openQuestWelcome(rduOpenQuestInbox)));for(const [icon,label,fn] of [['▧','View Photo Gallery',()=>{w9show('gallery');v112albumMode('view');}],['↑','Upload Photos',()=>{w9show('gallery');v112albumMode('upload');}],['$','Pay with Venmo',()=>v12menuPay.click()],['?','Frequently Asked Questions',()=>w9show('faq')],['🛟','Help & Support',()=>w9show('support')],['▶','Website Tutorial',()=>v111tutorial(false)],['✦','What’s New',()=>v13whatsNew(true)],...(w9role==='Admin'?[['⚙','President Dashboard',()=>w9show('admin')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:w9role==='Officer'?[['▤','Game Log Review',rduOpenOfficerLogs],['✓','Manage Attendance',()=>w9show('attendance')],['◷','Expected Arrivals',()=>w9show('arrivals')],['▧','Manage Event Photos',()=>w9show('eventphotos')]]:[])])v13extra.append(v103tile(['',icon,label],fn));const out=v103tile(['','↪','Sign out'],()=>$('logout').click());v13extra.append(out);}
 // Dedicated five-button dock and equal-size header controls.
 Object.assign(v112iconPaths,{Games:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M12 12h.01M16 16h.01" stroke-width="3" stroke-linecap="round"/>',Awards:'<circle cx="12" cy="8" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',Rank:'<path d="M8 4h8v7a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 15v5M8 21h8"/>',More:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',Bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',Mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/>'});
 const v13awardNav=v11btn('',()=>w9show('achievements')),v13logNav=v11btn('',()=>w9show('log')),v13rankNav=v11btn('',()=>w9show('leaderboards')),v13moreNav=v11btn('',()=>w9show('more')),v13gamesNav=v11btn('',()=>w9show('library'));

@@ -1,0 +1,83 @@
+const assets = new URL('./quest-welcome-art/', import.meta.url);
+const song = new Audio(new URL('welcome.mp3', assets));
+let context;
+let active;
+
+function tap() {
+  const AudioEngine = window.AudioContext || window.webkitAudioContext;
+  if (!AudioEngine) return;
+  context ??= new AudioEngine();
+  if (context.state === 'suspended') void context.resume().catch(() => {});
+  const time = context.currentTime;
+  const tone = context.createOscillator();
+  const volume = context.createGain();
+  tone.frequency.setValueAtTime(650, time);
+  tone.frequency.exponentialRampToValueAtTime(330, time + 0.045);
+  volume.gain.setValueAtTime(0.045, time);
+  volume.gain.exponentialRampToValueAtTime(0.001, time + 0.055);
+  tone.connect(volume).connect(context.destination);
+  tone.start(time);
+  tone.stop(time + 0.06);
+}
+
+document.addEventListener('click', event => {
+  if (event.target.closest('button, a[href]')?.closest('dialog[aria-label="Quest Post Office"], .quest-welcome')) tap();
+});
+
+export function openQuestWelcome(enterQuest, preview = false) {
+  if (active?.open) return;
+  const dialog = document.createElement('dialog');
+  active = dialog;
+  dialog.className = 'quest-welcome';
+  dialog.setAttribute('aria-label', 'Welcome to RDU Quest');
+  dialog.innerHTML = `
+    <style>
+      .quest-welcome {width:min(94vw,56rem);max-height:94dvh;padding:0;background:#190f18;color:#fff3d1;border:1px solid #bd9252;border-radius:14px}
+      .quest-welcome::backdrop {background:#100912d9}
+      .quest-welcome .quest-film {position:relative;display:grid;place-items:center;background:#160f19}
+      .quest-welcome video {display:block;width:100%;height:min(73dvh,52rem);object-fit:contain}
+      .quest-welcome img {position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain;pointer-events:none}
+      .quest-welcome img[hidden] {display:none}
+      .quest-welcome .quest-controls {display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;padding:.55rem}
+    </style>
+    <div class="quest-film"><video playsinline muted></video><img alt="Welcome to RDU Quest"></div>
+    <div class="quest-controls">
+      <button type="button" data-sound hidden>Play music</button>
+      <button type="button" data-film hidden>Play video</button>
+      <button type="button" data-enter autofocus></button>
+    </div>`;
+  const video = dialog.querySelector('video');
+  const title = dialog.querySelector('img');
+  const sound = dialog.querySelector('[data-sound]');
+  const film = dialog.querySelector('[data-film]');
+  const next = dialog.querySelector('[data-enter]');
+  video.src = new URL('opening.mp4', assets);
+  title.src = new URL('title.png', assets);
+  video.muted = true;
+
+  function playSong() {
+    song.play().then(() => { sound.hidden = true; }, () => { sound.hidden = false; });
+  }
+  function playFilm() {
+    video.play().then(() => { film.hidden = true; }, () => { film.hidden = false; });
+  }
+  if (song.ended || preview) song.currentTime = 0;
+  sound.onclick = playSong;
+  film.onclick = playFilm;
+  video.addEventListener('playing', () => { title.hidden = true; });
+  video.addEventListener('ended', () => { title.hidden = false; });
+  next.textContent = preview ? 'Close preview' : 'Enter Quest';
+  next.onclick = () => {
+    dialog.close();
+    if (!preview) enterQuest();
+  };
+  dialog.addEventListener('close', () => {
+    video.pause();
+    dialog.remove();
+    if (active === dialog) active = undefined;
+  }, {once: true});
+  document.body.append(dialog);
+  dialog.showModal();
+  playSong();
+  playFilm();
+}
