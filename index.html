@@ -3652,9 +3652,11 @@ function rduAttachSubmittedVictorySong(dialog,done,sessionID,requestID){
       status.textContent='Starting '+song.title+' on Game Night Dot…';
       await w9api('victorySongs',{operation:'play',sessionID});
       playing=true;
-      status.textContent='Spotify accepted playback: '+song.title+' — '+song.artist;
+      status.textContent=song.provider==='voiceMonkey'
+        ? 'Voice Monkey started your Victory Song on Game Night Dot.'
+        : 'Spotify accepted playback: '+song.title+' — '+song.artist;
       play.hidden=true;
-      stop.hidden=false;
+      stop.hidden=song.provider==='voiceMonkey';
     }catch(error){
       status.textContent=error.message;
     }finally{play.disabled=false;}
