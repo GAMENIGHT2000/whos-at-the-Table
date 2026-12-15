@@ -122,7 +122,7 @@ async function rduCoreFetch(url,options){
       ...options, signal:options.signal || AbortSignal.timeout(10000)
     });
   }
-  if(['songRequests','victorySongs','gameNightFeedback'].includes(request.action)){
+  if(['songRequests','victorySongs','gameNightFeedback','questChestAdmin'].includes(request.action)){
     return fetch('https://rdu-game-night-reads-6scy3pgqwa-uc.a.run.app/',{...options,signal:AbortSignal.timeout(55000)});
   }
   if(rduCloudReadsEnabled){
@@ -872,10 +872,14 @@ async function v104confirmAttendance(event){const root=$('v104attendanceNotices'
 // Unified game pages use the exact NFC catalog. Existing AI links require the relevant ChatGPT access.
 let v104resources=null,v104resourcePromise=null,v14roomGames=null;async function v104getResources(){if(v104resources)return v104resources;if(!v104resourcePromise)v104resourcePromise=fetch('./game-resources.json?v=140').then(r=>{if(!r.ok)throw Error('Game resources unavailable');return r.json();}).then(r=>v104resources=r).catch(e=>{v104resourcePromise=null;throw e;});return v104resourcePromise;}
 const v104roomPageEl=w9el('div',undefined,'view');v104roomPageEl.id='page-room';v104roomPageEl.hidden=true;v104roomPageEl.innerHTML='<h2>Game Room Controls</h2><p>President only. Requires the receiver running on your game room PC and your Tailscale connection.</p><input id="v104roomSearch" placeholder="Search games…"><div id="v104roomMatches" class="v102games"></div><div id="v104roomSelected"></div><button id="v104roomStop">Pause playback</button><button id="v104roomHome">Return to website on TV</button><p id="v104roomStatus" role="status"></p>';$('page-home').before(v104roomPageEl);const v104roomTile=v103tile(['room','▣','Game Room Controls']);adminTiles.append(v104roomTile);
-const rduQuestPreviewTile=v103tile(['','⚔','RDU Quest Preview'],()=>{
-  if(w9role==='Admin')window.open('http://127.0.0.1:4390/','_blank','noopener,noreferrer');
+const rduQuestAdminTile=v103tile(['','⚔','Quest Administration'],async()=>{
+  if(w9role!=='Admin'||!auth.currentUser)return;
+  try{
+    const {openQuestChestAdmin}=await import('./quest-chest-dashboard.mjs');
+    await openQuestChestAdmin(fields=>w9api('questChestAdmin',fields));
+  }catch(error){$('pageNotice').textContent=error.message;}
 });
-adminTiles.append(rduQuestPreviewTile);let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
+adminTiles.append(rduQuestAdminTile);let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
 async function v104sendRoom(action,id='',resource){
   const user=auth.currentUser;
   if(w9role!=='Admin'||!user)throw Error('Sign in as the President to control the game room.');
