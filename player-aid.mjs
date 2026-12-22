@@ -61,10 +61,12 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   };
   const soundboard = createSoundboard({owner,editor:soundboardEditor,el,button,content,status});
   const screen = (title,showHome=true) => {
+    dialog.classList.remove('aid-sheet-full');
     soundboard.leave();
     clearInterval(tick);
     heading.textContent = title;
     status.textContent = '';
+    content.classList.remove('aid-sheet-content');
     content.replaceChildren();
     controls.replaceChildren();
     if (showHome && title !== 'Player Aid') button('Player Aid', home, controls);
@@ -279,7 +281,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     tick = setInterval(draw, 150);
     draw();
   }
-  const rows = players => [{operator:'+', cells:players.map(() => '')}];
+  const rows = players => [{operator:'+', applyToOpening:true, cells:players.map(() => '')}];
   function drafts() {
     screen('Score Sheets');
     const saved = read('sheets', []);
@@ -421,7 +423,9 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   }
   function sheet(draft) {
     if (draft.pending) return review(draft, draft.pending, draft.pending.scores);
-    screen('Score Sheet');
+    screen('Score Sheet',false);
+    dialog.classList.add('aid-sheet-full');
+    content.className = 'aid-sheet-content';
     const save = () => saveSheet(draft);
     const name = el('input');
     name.value = draft.name;
@@ -430,9 +434,16 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     content.append(name);
     const scroller = el('div');
     scroller.className = 'aid-sheet-scroll';
+    scroller.tabIndex = 0;
+    scroller.setAttribute('role', 'region');
+    scroller.setAttribute('aria-label', 'Scrollable score grid');
     const table = el('table');
     const header = table.createTHead().insertRow();
-    header.append(el('th', '±'));
+    table.setAttribute('aria-label', 'Scores by player and row');
+    table.style.minWidth = (100 + 64 * draft.players.length) + 'px';
+    const operations = el('th', 'Add / Subtract');
+    operations.scope = 'col';
+    header.append(operations);
     const totals = draft.players.map(player => {
       const column = el('th');
       column.scope = 'col';
@@ -464,7 +475,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
             valid = false;
             continue;
           }
-          if (result === null) result = value;
+          if (result === null) result = row.applyToOpening && row.operator === '−' ? -value : value;
           else if (row.operator === '+') result += value;
           else if (row.operator === '−') result -= value;
           else if (row.operator === '×') result *= value;
@@ -475,7 +486,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
           }
         }
         totals[col].textContent = valid ? (result === null ? '—' : String(Number(result.toPrecision(14)))) : '—';
-        if (!valid) status.textContent = 'Check highlighted numbers. Division by zero is unavailable.';
+        if (!valid) status.textContent = 'Check the highlighted numbers.';
         return valid && result !== null ? Number(result.toPrecision(14)) : null;
       });
     };
@@ -487,19 +498,33 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     function appendRow(index) {
       const row = draft.rows[index];
       const line = body.insertRow();
-      const operator = el('select');
-      operator.setAttribute('aria-label', 'Operator for row ' + (index + 1));
-      for (const symbol of ['+', '−', '×', '÷']) operator.add(new Option(symbol, symbol));
-      operator.value = row.operator;
-      operator.onchange = () => { row.operator = operator.value; recalculate(); save(); };
       const actions = line.insertCell();
-      actions.append(operator);
-      const remove = button('×', () => {
+      const sign = el('div');
+      sign.className = 'aid-sign-control';
+      sign.setAttribute('role', 'group');
+      sign.setAttribute('aria-label', 'Row ' + (index + 1) + ' operation');
+      actions.append(sign);
+      const legacy = ['×', '÷'].includes(row.operator) ? el('small', 'Saved ' + row.operator) : null;
+      if (legacy) actions.append(legacy);
+      for (const [symbol, label] of [['+', 'Add'], ['−', 'Subtract']]) {
+        const choice = button(symbol, () => {
+          row.operator = symbol;
+          row.applyToOpening = true;
+          legacy?.remove();
+          for (const control of sign.children) control.setAttribute('aria-pressed', String(control === choice));
+          recalculate();
+          save();
+        }, sign);
+        choice.setAttribute('aria-label', label + ' row ' + (index + 1));
+        choice.setAttribute('aria-pressed', String(row.operator === symbol));
+      }
+      const remove = button('Remove', () => {
         draft.rows.splice(index, 1);
         if (!draft.rows.length) draft.rows = rows(draft.players);
         save();
         sheet(draft);
       }, actions);
+      remove.className = 'aid-delete-score-row';
       remove.setAttribute('aria-label', 'Delete row ' + (index + 1));
       inputs.push(row.cells.map((value, col) => {
         const input = el('input');
@@ -521,7 +546,10 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     }
     draft.rows.forEach((_, index) => appendRow(index));
     recalculate();
-    button('Add Row', () => { add(); inputs.at(-1)[0].focus(); });
+    const actions = el('div');
+    actions.className = 'aid-sheet-actions';
+    content.append(actions);
+    button('Add Row', () => { add(); inputs.at(-1)[0].focus(); }, actions);
     if (games && saveResults) button('Add Game', () => {
       const scores = recalculate();
       if (scores.some(score => score === null)) {
@@ -529,8 +557,8 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
         return;
       }
       chooseGame(draft, scores);
-    });
-    button('Saved sheets', drafts);
+    }, actions).className = 'aid-sheet-review';
+    button('Saved sheets', drafts, actions);
   }
   dialog.append(heading, controls, content, status);
   document.body.append(dialog);
