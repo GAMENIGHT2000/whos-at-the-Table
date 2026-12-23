@@ -903,24 +903,61 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
   const [games,roster,metadata]=await Promise.all([v11library(),w9api('adminMembersV102'),v12metadata()]);
   if(!dialog.open||auth.currentUser!==user||w9role!=='Admin'){dialog.close();return;}
   const players=roster.members.filter(p=>p.status==='Approved').sort((a,b)=>a.displayName.localeCompare(b.displayName));
-  const game=w9el('select'),start=w9el('input'),capacity=w9el('select'),player=w9el('select'),table=w9el('div');
+  const game=w9el('select'),start=w9el('input'),capacity=w9el('select'),player=w9el('div'),table=w9el('div');
   const booked=new Map();
   const label=(name,field)=>{const node=w9el('label',name);node.style.display='grid';node.style.marginBlock='.65rem';node.append(field);return node;};
   game.append(new Option('Choose a board game',''),...games.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(g=>new Option(g.name,g.id)));
-  start.type='datetime-local';
+  start.type='date';
+  const time=w9el('select');
+  for(let minutes=0;minutes<1440;minutes+=15){
+   const value=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+   const label=(Math.floor(minutes/60)%12||12)+':'+String(minutes%60).padStart(2,'0')+(minutes<720?' AM':' PM');
+   time.append(new Option(label,value));
+  }
+  time.value='18:00';
+  const search=w9el('input');search.type='search';search.placeholder='Find an approved player';
+  const draftKey='rdu-scheduled-game-draft:'+user.uid;
+  try{
+   const draft=JSON.parse(localStorage.getItem(draftKey)||'null');
+   if(draft){
+    game.value=draft.game;start.value=draft.date;time.value=draft.time;
+    capacity.value=draft.capacity;
+    for(const member of players.filter(item=>draft.players.includes(item.memberID)).slice(0,Number(capacity.value)))booked.set(member.memberID,member.displayName);
+   }
+  }catch{}
+  player.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;max-height:15rem;overflow:auto';
+  const drawPlayers=()=>{
+   const query=search.value.trim().toLowerCase();
+   player.replaceChildren(...players.filter(p=>p.displayName.toLowerCase().includes(query)).map(p=>{
+    const selected=booked.has(p.memberID);
+    const choice=v11btn(p.displayName,()=>{
+     if(selected)booked.delete(p.memberID);
+     else if(booked.size<Number(capacity.value))booked.set(p.memberID,p.displayName);
+     draw();
+    });
+    choice.setAttribute('aria-pressed',String(selected));
+    choice.disabled=!selected&&booked.size>=Number(capacity.value);
+    return choice;
+   }));
+  };
+  search.oninput=drawPlayers;
+  const saveNotice=w9el('p');saveNotice.setAttribute('aria-live','polite');
+  const saveDraft=v11btn('Save Draft',()=>{
+   if(auth.currentUser!==user||w9role!=='Admin')return;
+   if(!game.value||!start.value){saveNotice.textContent='Choose a game and date before saving.';return;}
+   try{
+    localStorage.setItem(draftKey,JSON.stringify({game:game.value,date:start.value,time:time.value,capacity:capacity.value,players:[...booked.keys()]}));
+    saveNotice.textContent='Draft saved on this device.';
+   }catch{saveNotice.textContent='This browser could not save the draft.';}
+  },true);
   for(let i=1;i<=12;i++)capacity.append(new Option(String(i),String(i)));
-  capacity.value='6';
-  const add=v11btn('Reserve seat',()=>{
-   const chosen=players.find(p=>p.memberID===player.value);
-   if(!chosen||booked.has(chosen.memberID)||booked.size>=Number(capacity.value))return;
-   booked.set(chosen.memberID,chosen.displayName);draw();
-  });
+
+  if(!capacity.value)capacity.value='6';
   const status=w9el('p');status.setAttribute('aria-live','polite');
   const draw=()=>{
    const size=Number(capacity.value);
    for(const option of capacity.options)option.disabled=Number(option.value)<booked.size;
-   player.replaceChildren(new Option('Choose an approved player',''),...players.filter(p=>!booked.has(p.memberID)).map(p=>new Option(p.displayName,p.memberID)));
-   add.disabled=true;
+   drawPlayers();
    status.textContent=booked.size+' of '+size+' seats reserved · '+(size-booked.size)+' open';
    table.replaceChildren();
    const selected=games.find(g=>g.id===game.value);
@@ -943,9 +980,9 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
    for(let i=booked.size;i<size;i++)chairs.append(w9el('li','Open seat'));
    table.append(chairs);
   };
-  player.onchange=()=>{add.disabled=!player.value||booked.size>=Number(capacity.value);};
   game.onchange=capacity.onchange=draw;
-  body.replaceChildren(label('Game',game),label('Date and time',start),label('Total seats',capacity),label('Reserve Seats for Players',player),add,status,table);
+  body.replaceChildren(label('Game',game),label('Event date',start),label('Start time',time),label('Total seats',capacity),
+   w9el('h3','Reserve Seats for Players'),label('Search approved players',search),player,status,table,saveDraft,saveNotice);
   draw();
  }catch(error){if(dialog.open)body.textContent='Could not load the preview. Close it and try again.';}
 }));
