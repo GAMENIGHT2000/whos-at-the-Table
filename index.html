@@ -927,7 +927,7 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
    if(selected){
     const title=w9el('h3',selected.name);
     title.style.textAlign='center';
-    const cover=v12gameMeta(selected).image;
+    const cover=v12gameMeta({...selected,gameID:selected.id}).image;
     if(typeof cover==='string'&&cover.startsWith('https://')){
      const img=w9el('img');img.src=cover;img.alt=selected.name+' box cover';
      img.style.cssText='display:block;width:8rem;height:8rem;object-fit:contain;margin:.5rem auto';
