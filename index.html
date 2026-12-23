@@ -886,14 +886,14 @@ const rduQuestAdminTile=v103tile(['','⚔','Quest Administration'],async()=>{
 });
 adminTiles.append(rduQuestAdminTile);
 
-adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
+adminTiles.append(v103tile(['','♟','Game Schedule'],async()=>{
  if(w9role!=='Admin'||!auth.currentUser)return;
  const user=auth.currentUser;
  if(document.getElementById('scheduled-game-preview'))return;
  const dialog=w9el('dialog');dialog.id='scheduled-game-preview';
  dialog.style.cssText='width:min(92vw,38rem);max-height:90dvh;overflow:auto;border-radius:16px;padding:1rem';
  const close=v11btn('Close',()=>dialog.close());
- dialog.append(close,w9el('h2','Scheduled Game Preview'),w9el('p','Try reserving seats. This preview does not publish an event or notify players.'));
+ dialog.append(close,w9el('h2','Game Schedule'),w9el('p','Publish a game to the homepage. Players you select start with a confirmed seat.'));
  const body=w9el('div','Loading games and approved members…');
  dialog.append(body);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -917,11 +917,13 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
   time.value='18:00';
   for(let i=1;i<=12;i++)capacity.append(new Option(String(i),String(i)));
   capacity.value='6';
+  const venue=w9el('input');venue.maxLength=150;
   const search=w9el('input');search.type='search';search.placeholder='Find an approved player';
   const draftKey='rdu-scheduled-game-draft:'+user.uid;
   try{
    const draft=JSON.parse(localStorage.getItem(draftKey)||'null');
    if(draft){
+    venue.value=draft.venue||'';
     game.value=draft.game;start.value=draft.date;time.value=draft.time;
     capacity.value=draft.capacity;
     for(const member of players.filter(item=>draft.players.includes(item.memberID)).slice(0,Number(capacity.value)))booked.set(member.memberID,member.displayName);
@@ -948,12 +950,27 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
    if(auth.currentUser!==user||w9role!=='Admin')return;
    if(!game.value||!start.value){saveNotice.textContent='Choose a game and date before saving.';return;}
    try{
-    localStorage.setItem(draftKey,JSON.stringify({game:game.value,date:start.value,time:time.value,capacity:capacity.value,players:[...booked.keys()]}));
+    localStorage.setItem(draftKey,JSON.stringify({game:game.value,venue:venue.value,date:start.value,time:time.value,capacity:capacity.value,players:[...booked.keys()]}));
     saveNotice.textContent='Draft saved on this device.';
    }catch{saveNotice.textContent='This browser could not save the draft.';}
   },true);
 
   const status=w9el('p');status.setAttribute('aria-live','polite');
+
+  const requestId=crypto.randomUUID();
+  const publish=v11btn('Publish Game',async()=>{
+   const when=rduScheduleStart(start.value,time.value);
+   if(!game.value||!when||when<=Date.now()){saveNotice.textContent='Choose a game and a future start time.';return;}
+   publish.disabled=true;
+   try{
+    const result=await rduScheduleCall('publish',{requestId,gameID:game.value,start:when,location:venue.value,
+     capacity:Number(capacity.value),players:[...booked.keys()]});
+    try{localStorage.removeItem(draftKey);}catch{}
+    body.replaceChildren(w9el('p',result.game.title+' is on the Game Night homepage.'),
+     v11btn('View Game',()=>{dialog.close();rduScheduleTable(result.game);}));
+    void rduScheduleRefresh();
+   }catch(error){saveNotice.textContent=error.message;publish.disabled=false;}
+  },true);
   const draw=()=>{
    const size=Number(capacity.value);
    for(const option of capacity.options)option.disabled=Number(option.value)<booked.size;
@@ -981,8 +998,8 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
    table.append(chairs);
   };
   game.onchange=capacity.onchange=draw;
-  body.replaceChildren(label('Game',game),label('Event date',start),label('Start time',time),label('Total seats',capacity),
-   w9el('h3','Reserve Seats for Players'),label('Search approved players',search),player,status,table,saveDraft,saveNotice);
+  body.replaceChildren(label('Game',game),label('Event date',start),label('Start time (Eastern)',time),label('Location',venue),label('Total seats',capacity),
+   w9el('h3','Reserve Seats for Players'),label('Search approved players',search),player,status,table,saveDraft,publish,saveNotice);
   draw();
  }catch(error){if(dialog.open)body.textContent='Could not load the preview. Close it and try again.';}
 }));
@@ -2368,6 +2385,81 @@ const v13oldDetail=v12renderDetail;v12renderDetail=function(){v13oldDetail();con
 // Upcoming events page paginates instead of constructing dozens of large cards. Home keeps swipeable dates.
 const v13carousel=v12carousel;v12carousel=function(root,events,member,feature=true){if(root.id==='eventsList'&&member){const all=(events||[]).slice().sort((a,b)=>+new Date(a.start)-+new Date(b.start));root.replaceChildren();if(!all.length){root.append(v11node('p','No upcoming events have been posted.'));return;}const list=v11node('div',undefined,'v13eventList');for(const e of all.slice(0,v13eventLimit))v12compactEvent(list,e,true,false);root.append(list,v11node('small',`Showing ${Math.min(v13eventLimit,all.length)} of ${all.length} events`));if(all.length>v13eventLimit)root.append(v11btn('Show More · next 5',()=>{v13eventLimit+=5;v12carousel(root,all,true,false);}));return;}v13carousel(root,events,member,feature);};
 // No additional gallery lookup or duplicate events request when navigating Home/Events.
+async function rduScheduleCall(operation, fields = {}) {
+ const user = auth.currentUser;
+ const idToken = operation === 'list' ? undefined : await user?.getIdToken();
+ if (operation !== 'list' && (!idToken || user !== auth.currentUser)) throw Error('Sign in to Game Night.');
+ const response = await fetch('https://rdu-game-schedule-6scy3pgqwa-uc.a.run.app', {
+  method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+  body: JSON.stringify({operation, idToken, ...fields}), signal: AbortSignal.timeout(12000)
+ });
+ const result = await response.json();
+ if (!response.ok || !result.success) throw Error(result.error || 'Game Schedule is unavailable.');
+ return result;
+}
+function rduScheduleStart(day, time) {
+ const eastern = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/New_York', dateStyle:'short', timeStyle:'short'});
+ const utc = Date.parse(day+'T'+time+':00Z');
+ return [utc+14400000, utc+18000000].find(value => Number.isFinite(value) && eastern.format(value) === day+' '+time);
+}
+const rduScheduleDate = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'});
+async function rduScheduleTable(event) {
+ if (!auth.currentUser) { $('topLogin').click(); return; }
+ const dialog = w9el('dialog',undefined,'v103dialog');
+ const content = w9el('div','Loading seats…');
+ dialog.append(v11btn('Close',()=>dialog.close()),w9el('h2',event.title),content);
+ document.body.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.showModal();
+ const message=w9el('p');
+ message.setAttribute('role','status');
+ function render({game}) {
+  const seats=w9el('ol');
+  for(const seat of game.seats)seats.append(w9el('li',seat.name));
+  for(let i=0;i<game.openSeats;i++)seats.append(w9el('li','Open seat'));
+  content.replaceChildren(w9el('p',rduScheduleDate.format(game.start)+' ET'+(game.location?' · '+game.location:'')),
+   w9el('p',game.openSeats+' of '+game.capacity+' seats open'),seats,message);
+  if(game.closed||(!game.joined&&!game.openSeats))return;
+  const action=v11btn(game.joined?'Leave Table':'Take a Seat',async()=>{
+   action.disabled=true;
+   try{render(await rduScheduleCall(game.joined?'leave':'join',{id:game.id}));void rduScheduleRefresh();}
+   catch(error){message.textContent=error.message;action.disabled=false;}
+  },true);
+  content.append(action);
+ }
+ try{render(await rduScheduleCall('detail',{id:event.id}));}
+ catch(error){content.textContent=error.message;}
+}
+let rduScheduledEvents=[];
+const rduScheduleRoots=new Map();
+const rduScheduleCompact=v12compactEvent;
+v12compactEvent=function(root,event,member,featured=false){
+ if(!event.scheduledGame)return rduScheduleCompact(root,event,member,featured);
+ const card=v11btn('',()=>rduScheduleTable(event));
+ card.className='eventCard'+(featured?' featured':'');
+ card.append(w9el('small','SCHEDULED GAME'),w9el('h3',event.title),
+  w9el('p',rduScheduleDate.format(event.start)+' ET'+(event.location?' · '+event.location:'')),
+  w9el('strong',event.openSeats+' of '+event.capacity+' seats open'));
+ root.append(card);
+ return card;
+};
+const rduScheduleCarousel=v12carousel;
+v12carousel=function(root,events,member,feature=true){
+ rduScheduleRoots.set(root,{events,member,feature});
+ return rduScheduleCarousel(root,[...(events??[]),...rduScheduledEvents],member,feature);
+};
+async function rduScheduleRefresh(){
+ try{
+  const {games}=await rduScheduleCall('list');
+  rduScheduledEvents=games.map(game=>({...game,scheduledGame:true}));
+  for(const [root,args] of rduScheduleRoots){
+   if(!root.isConnected){rduScheduleRoots.delete(root);continue;}
+   v12carousel(root,args.events,args.member,args.feature);
+  }
+ }catch{console.warn('Game Schedule list unavailable.');}
+}
+queueMicrotask(rduScheduleRefresh);
+
 const v13show=w9show;w9show=function(page){if(!w9role)return;if(page==='more'||page==='events'){if(page==='events'&&w9page!=='events')v13eventLimit=5;if(!v102showPage(page))return;v111back.hidden=false;if(page==='more')v13moreRender();else{v12carousel($('eventsList'),v11eventList,true,false);v11refresh();}}else v13show(page);for(const b of v103nav.children)b.removeAttribute('aria-current');const btn={home:$('homeNav'),achievements:v13awardNav,log:v13logNav,leaderboards:v13rankNav}[w9page]||v13moreNav;btn.setAttribute('aria-current','page');};
 // Notification centre uses the existing unread-message and earned-reward queues in addition to server reminders.
 const rduReadAlertIds = new Set();
