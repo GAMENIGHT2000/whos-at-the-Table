@@ -929,6 +929,7 @@ const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
   const players=roster.members.filter(p=>p.status==='Approved').sort((a,b)=>a.displayName.localeCompare(b.displayName));
   const game=w9el('select'),start=w9el('input'),capacity=w9el('select'),player=w9el('div'),table=w9el('div');
   const booked=new Map();
+  let memberSeatCount=0;
   const label=(name,field)=>{const node=w9el('label',name,'scheduled-game-field');node.append(field);return node;};
   game.append(new Option('Choose a board game',''),...games.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(g=>new Option(g.name,g.id)));
   start.type='date';
@@ -961,11 +962,11 @@ const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
     const selected=booked.has(p.memberID);
     const choice=v11btn(p.displayName,()=>{
      if(selected)booked.delete(p.memberID);
-     else if(booked.size<Number(capacity.value))booked.set(p.memberID,p.displayName);
+     else if(booked.size+memberSeatCount<Number(capacity.value))booked.set(p.memberID,p.displayName);
      draw();
     });
     choice.setAttribute('aria-pressed',String(selected));
-    choice.disabled=!selected&&booked.size>=Number(capacity.value);
+    choice.disabled=!selected&&booked.size+memberSeatCount>=Number(capacity.value);
     return choice;
    }));
   };
@@ -991,6 +992,7 @@ const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
    const display=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'});
    [start.value,time.value]=display.format(current.start).split(' ');
    capacity.value=String(current.capacity);
+   memberSeatCount=current.capacity-current.openSeats-current.reservedPlayerIds.length;
    booked.clear();
    for(const member of players.filter(item=>current.reservedPlayerIds?.includes(item.memberID)))booked.set(member.memberID,member.displayName);
    saveDraft.hidden=true;
@@ -1012,9 +1014,9 @@ const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
   },true);
   const draw=()=>{
    const size=Number(capacity.value);
-   for(const option of capacity.options)option.disabled=Number(option.value)<booked.size;
+   for(const option of capacity.options)option.disabled=Number(option.value)<booked.size+memberSeatCount;
    drawPlayers();
-   status.textContent=booked.size+' of '+size+' seats reserved · '+(size-booked.size)+' open';
+   status.textContent=booked.size+' reserved by President'+(memberSeatCount?' · '+memberSeatCount+' member signup'+(memberSeatCount===1?'':'s'):'')+' · '+(size-booked.size-memberSeatCount)+' of '+size+' seats open';
    table.replaceChildren();
    const selected=games.find(g=>g.id===game.value);
    if(selected){
@@ -1033,7 +1035,8 @@ const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
     const seat=w9el('li',name+' · Confirmed');
     const remove=v11btn('Remove',()=>{booked.delete(id);draw();});remove.setAttribute('aria-label','Remove '+name);seat.append(' ',remove);chairs.append(seat);
    }
-   for(let i=booked.size;i<size;i++)chairs.append(w9el('li','Open seat'));
+   for(let i=0;i<memberSeatCount;i++)chairs.append(w9el('li','Member signup · Confirmed'));
+   for(let i=booked.size+memberSeatCount;i<size;i++)chairs.append(w9el('li','Open seat'));
    table.append(chairs);
   };
   game.onchange=capacity.onchange=draw;
@@ -1054,7 +1057,8 @@ const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
     w9el('h3','Who’s at the table'));
    const seats=w9el('ul');
    for(const player of booked.values())seats.append(w9el('li',player));
-   for(let i=booked.size;i<Number(capacity.value);i++)seats.append(w9el('li','Open seat'));
+   for(let i=0;i<memberSeatCount;i++)seats.append(w9el('li','Member signup · Confirmed'));
+   for(let i=booked.size+memberSeatCount;i<Number(capacity.value);i++)seats.append(w9el('li','Open seat'));
    detail.append(seats);
    document.body.append(detail);detail.addEventListener('close',()=>detail.remove(),{once:true});detail.showModal();
   });
