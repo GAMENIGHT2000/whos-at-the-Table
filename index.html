@@ -2181,7 +2181,7 @@ for(const [b,key,label] of [[v13awardNav,'Awards','Achievements'],[v13logNav,'Lo
 v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);const questShortcut=v11btn('',async()=>{
  const user=auth.currentUser;
  if(w9role!=='Admin'||!user){rduEnterQuest();return;}
- if(new URLSearchParams(location.search).get('questEntryTest')!=='1'){ location.assign('https://rdu-quest-officers-453754542438.us-central1.run.app/');return;}
+
  questShortcut.disabled=true;
  try{
   const token=await user.getIdToken(true);
