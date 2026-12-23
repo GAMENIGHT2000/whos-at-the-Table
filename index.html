@@ -2178,12 +2178,27 @@ function v13moreRender(){v13extra.replaceChildren();v13extra.append(v103tile([''
 Object.assign(v112iconPaths,{Games:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M12 12h.01M16 16h.01" stroke-width="3" stroke-linecap="round"/>',Awards:'<circle cx="12" cy="8" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',Rank:'<path d="M8 4h8v7a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 15v5M8 21h8"/>',More:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',Bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',Mood:'<circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/>'});
 const v13awardNav=v11btn('',()=>w9show('achievements')),v13logNav=v11btn('',()=>w9show('log')),v13rankNav=v11btn('',()=>w9show('leaderboards')),v13moreNav=v11btn('',()=>w9show('more')),v13gamesNav=v11btn('',()=>w9show('library'));
 for(const [b,key,label] of [[v13awardNav,'Awards','Achievements'],[v13logNav,'Log','Log Game'],[v13rankNav,'Rank','Leaderboard'],[v13moreNav,'More','More'],[v11bell,'Bell','Alerts'],[v13gamesNav,'Games','Games'],[v111firstBtn,'First','Who’s First?']])v112navButton(b,key,label);
-v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);const questShortcut=v11btn('',()=>{
- if(w9role==='Admin'&&auth.currentUser){
-  location.assign('https://rdu-quest-officers-453754542438.us-central1.run.app/');
-  return;
- }
- rduEnterQuest();
+v103nav.replaceChildren($('homeNav'),v13awardNav,v13logNav,v13rankNav,v13moreNav);const questShortcut=v11btn('',async()=>{
+ const user=auth.currentUser;
+ if(w9role!=='Admin'||!user){rduEnterQuest();return;}
+ if(new URLSearchParams(location.search).get('questEntryTest')!=='1'){ location.assign('https://rdu-quest-officers-453754542438.us-central1.run.app/');return;}
+ questShortcut.disabled=true;
+ try{
+  const token=await user.getIdToken(true);
+  if(auth.currentUser!==user||w9role!=='Admin')throw Error('Game Night account changed.');
+  const form=document.createElement('form');
+  form.method='POST';
+  form.action='https://rdu-quest-president-453754542438.us-central1.run.app/_game-night-entry';
+  const field=document.createElement('input');
+  field.type='hidden';
+  field.name='token';
+  field.value=token;
+  form.append(field);
+  document.body.append(form);
+  form.submit();
+ }catch{
+  window.alert('Quest could not reuse your Game Night sign-in. Refresh Game Night and try again.');
+ }finally{questShortcut.disabled=false;}
 });
 questShortcut.className='v13questShortcut';
 questShortcut.setAttribute('aria-label','RDU Quest');
