@@ -906,14 +906,18 @@ const rduQuestAdminTile=v103tile(['','⚔','Quest Administration'],async()=>{
 });
 adminTiles.append(rduQuestAdminTile);
 
-adminTiles.append(v103tile(['','♟','Game Schedule'],async()=>{
+
+let rduScheduleEditTarget=null;
+const rduScheduleAdminTile=v103tile(['','♟','Game Schedule'],async()=>{
+
  if(w9role!=='Admin'||!auth.currentUser)return;
  const user=auth.currentUser;
+ const editTarget=rduScheduleEditTarget;rduScheduleEditTarget=null;
  if(document.getElementById('scheduled-game-preview'))return;
  const dialog=w9el('dialog');dialog.id='scheduled-game-preview';
  dialog.className='scheduled-game-dialog';
  const close=v11btn('Close',()=>dialog.close());
- dialog.append(close,w9el('h2','Game Schedule'),w9el('p','Publish a game to the homepage. Players you select start with a confirmed seat.'));
+ dialog.append(close,w9el('h2',editTarget?'Edit Scheduled Game':'Game Schedule'),w9el('p','Publish a game to the homepage. Players you select start with a confirmed seat.'));
  const body=w9el('div','Loading games and approved members…','scheduled-game-editor');
  dialog.append(body);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -938,12 +942,13 @@ adminTiles.append(v103tile(['','♟','Game Schedule'],async()=>{
   for(let i=1;i<=12;i++)capacity.append(new Option(String(i),String(i)));
   capacity.value='6';
   const venue=w9el('input');venue.maxLength=150;
+  const description=w9el('textarea');description.rows=3;description.maxLength=1200;
   const search=w9el('input');search.type='search';search.placeholder='Find an approved player';
   const draftKey='rdu-scheduled-game-draft:'+user.uid;
   try{
    const draft=JSON.parse(localStorage.getItem(draftKey)||'null');
    if(draft){
-    venue.value=draft.venue||'';
+    venue.value=draft.venue||'';description.value=draft.description||'';
     game.value=draft.game;start.value=draft.date;time.value=draft.time;
     capacity.value=draft.capacity;
     for(const member of players.filter(item=>draft.players.includes(item.memberID)).slice(0,Number(capacity.value)))booked.set(member.memberID,member.displayName);
@@ -970,22 +975,36 @@ adminTiles.append(v103tile(['','♟','Game Schedule'],async()=>{
    if(auth.currentUser!==user||w9role!=='Admin')return;
    if(!game.value||!start.value){saveNotice.textContent='Choose a game and date before saving.';return;}
    try{
-    localStorage.setItem(draftKey,JSON.stringify({game:game.value,venue:venue.value,date:start.value,time:time.value,capacity:capacity.value,players:[...booked.keys()]}));
+    localStorage.setItem(draftKey,JSON.stringify({game:game.value,venue:venue.value,description:description.value,date:start.value,time:time.value,capacity:capacity.value,players:[...booked.keys()]}));
     saveNotice.textContent='Draft saved on this device.';
    }catch{saveNotice.textContent='This browser could not save the draft.';}
   },true);
 
   const status=w9el('p');status.setAttribute('aria-live','polite');
 
-  const requestId=crypto.randomUUID();
-  const publish=v11btn('Publish Game',async()=>{
+
+  if(editTarget){
+   const {game:current}=await rduScheduleCall('detail',{id:editTarget});
+   if(!dialog.open||auth.currentUser!==user)return;
+   if(!Array.isArray(current.reservedPlayerIds))throw Error('Editing is temporarily unavailable.');
+   game.value=current.gameID;venue.value=current.location;description.value=current.description??'';
+   const display=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',dateStyle:'short',timeStyle:'short'});
+   [start.value,time.value]=display.format(current.start).split(' ');
+   capacity.value=String(current.capacity);
+   booked.clear();
+   for(const member of players.filter(item=>current.reservedPlayerIds?.includes(item.memberID)))booked.set(member.memberID,member.displayName);
+   saveDraft.hidden=true;
+  }
+  const requestId=editTarget??crypto.randomUUID();
+  const publish=v11btn(editTarget?'Save Changes':'Publish Game',async()=>{
+
    const when=rduScheduleStart(start.value,time.value);
    if(!game.value||!when||when<=Date.now()){saveNotice.textContent='Choose a game and a future start time.';return;}
    publish.disabled=true;
    try{
-    const result=await rduScheduleCall('publish',{requestId,gameID:game.value,start:when,location:venue.value,
+    const result=await rduScheduleCall(editTarget?'update':'publish',{requestId,gameID:game.value,start:when,location:venue.value,description:description.value,
      capacity:Number(capacity.value),players:[...booked.keys()]});
-    try{localStorage.removeItem(draftKey);}catch{}
+    if(!editTarget)try{localStorage.removeItem(draftKey);}catch{}
     body.replaceChildren(w9el('p',result.game.title+' is on the Game Night homepage.'),
      v11btn('View Game',()=>{dialog.close();rduScheduleTable(result.game);}));
     void rduScheduleRefresh();
@@ -1024,11 +1043,27 @@ adminTiles.append(v103tile(['','♟','Game Schedule'],async()=>{
   const reservations=w9el('section',undefined,'scheduled-game-reservations');
   reservations.append(w9el('h3','Reserve Seats for Players'),label('Search approved players',search),player,status,table);
   const actions=w9el('div',undefined,'scheduled-game-actions');
-  actions.append(saveDraft,publish,saveNotice);
+
+  const preview=v11btn('Details',()=>{
+   const name=games.find(item=>item.id===game.value)?.name||'Scheduled Game';
+   const when=rduScheduleStart(start.value,time.value);
+   const detail=w9el('dialog',undefined,'scheduled-game-dialog scheduled-game-guest');
+   detail.append(v11btn('Close',()=>detail.close()),w9el('h2',name),
+    w9el('p',when?rduScheduleDate.format(when)+' ET':'Choose a date and start time.'),
+    w9el('p',venue.value.trim()||'Location to be announced'),w9el('p',description.value.trim()),
+    w9el('h3','Who’s at the table'));
+   const seats=w9el('ul');
+   for(const player of booked.values())seats.append(w9el('li',player));
+   for(let i=booked.size;i<Number(capacity.value);i++)seats.append(w9el('li','Open seat'));
+   detail.append(seats);
+   document.body.append(detail);detail.addEventListener('close',()=>detail.remove(),{once:true});detail.showModal();
+  });
+  actions.append(preview,saveDraft,publish,saveNotice);
   body.replaceChildren(details,reservations,actions);
   draw();
  }catch(error){if(dialog.open)body.textContent='Could not load the preview. Close it and try again.';}
-}));
+});
+adminTiles.append(rduScheduleAdminTile);
 let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
 async function v104sendRoom(action,id='',resource){
   const user=auth.currentUser;
@@ -2444,6 +2479,7 @@ async function rduScheduleTable(event) {
   for(const seat of game.seats)seats.append(w9el('li',seat.name));
   for(let i=0;i<game.openSeats;i++)seats.append(w9el('li','Open seat'));
   content.replaceChildren(w9el('p',rduScheduleDate.format(game.start)+' ET'+(game.location?' · '+game.location:'')),
+   w9el('p',game.description??''),w9el('h3','Who’s at the table'),
    w9el('p',game.openSeats+' of '+game.capacity+' seats open'),seats,message);
   if(game.closed||(!game.joined&&!game.openSeats))return;
   const action=v11btn(game.joined?'Leave Table':'Grab a Seat',async()=>{
@@ -2462,11 +2498,17 @@ const rduScheduleRoots=new Map();
 const rduScheduleCompact=v12compactEvent;
 v12compactEvent=function(root,event,member,featured=false){
  if(!event.scheduledGame)return rduScheduleCompact(root,event,member,featured);
- const card=v11btn('',()=>rduScheduleTable(event));
- card.className='eventCard'+(featured?' featured':'');
- card.append(w9el('small','SCHEDULED GAME'),w9el('h3',event.title),
-  w9el('p',rduScheduleDate.format(event.start)+' ET'+(event.location?' · '+event.location:'')),
-  w9el('strong',event.openSeats+' of '+event.capacity+' seats open'));
+
+ const date=v12dateLabel(event);
+ const card=w9el('article',undefined,featured?'v12featured':'v12dateCard');
+ card.classList.add('scheduled-game-event');
+ const open=v11btn('',()=>rduScheduleTable(event));
+ open.className='v12dateOpen';
+ open.append(w9el('small',date.month),w9el('span',date.day,'v12day'),w9el('strong',event.title),
+  w9el('span',date.time+(event.location?' · '+event.location:'')),
+  w9el('span',event.openSeats+' open'));
+ const details=v11btn('Details',()=>rduScheduleTable(event));
+ card.append(open,details);
  root.append(card);
  return card;
 };
@@ -2485,6 +2527,28 @@ async function rduScheduleRefresh(){
   }
  }catch{console.warn('Game Schedule list unavailable.');}
 }
+
+const rduScheduleLoadAdminEvents=v102loadEvents;
+v102loadEvents=async function(){
+ await rduScheduleLoadAdminEvents();
+ if(w9role!=='Admin')return;
+ try{
+  const {games}=await rduScheduleCall('list');
+  if(w9role!=='Admin'||!games.length)return;
+  document.getElementById('scheduled-admin-upcoming')?.remove();
+  const block=w9el('section');block.id='scheduled-admin-upcoming';
+  block.append(w9el('h3','Upcoming Scheduled Games'));
+  for(const event of games){
+   const card=w9el('article',undefined,'eventCard');
+   card.append(w9el('h4',event.title),w9el('p',rduScheduleDate.format(event.start)+' ET · '+event.openSeats+' open'),
+    v11btn('Details',()=>rduScheduleTable(event)),v11btn('Edit Scheduled Game',()=>{
+     rduScheduleEditTarget=event.id;rduScheduleAdminTile.click();
+    }));
+   block.append(card);
+  }
+  eventAdminList.prepend(block);
+ }catch{console.warn('Scheduled games could not load in Manage Events.');}
+};
 queueMicrotask(rduScheduleRefresh);
 
 const v13show=w9show;w9show=function(page){if(!w9role)return;if(page==='more'||page==='events'){if(page==='events'&&w9page!=='events')v13eventLimit=5;if(!v102showPage(page))return;v111back.hidden=false;if(page==='more')v13moreRender();else{v12carousel($('eventsList'),v11eventList,true,false);v11refresh();}}else v13show(page);for(const b of v103nav.children)b.removeAttribute('aria-current');const btn={home:$('homeNav'),achievements:v13awardNav,log:v13logNav,leaderboards:v13rankNav}[w9page]||v13moreNav;btn.setAttribute('aria-current','page');};
