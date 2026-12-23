@@ -884,7 +884,72 @@ const rduQuestAdminTile=v103tile(['','⚔','Quest Administration'],async()=>{
     await openQuestChestAdmin(fields=>w9api('questChestAdmin',fields));
   }catch(error){$('pageNotice').textContent=error.message;}
 });
-adminTiles.append(rduQuestAdminTile);let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
+adminTiles.append(rduQuestAdminTile);
+
+adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
+ if(w9role!=='Admin'||!auth.currentUser)return;
+ const user=auth.currentUser;
+ if(document.getElementById('scheduled-game-preview'))return;
+ const dialog=w9el('dialog');dialog.id='scheduled-game-preview';
+ dialog.style.cssText='width:min(92vw,38rem);max-height:90dvh;overflow:auto;border-radius:16px;padding:1rem';
+ const close=v11btn('Close',()=>dialog.close());
+ dialog.append(close,w9el('h2','Scheduled Game Preview'),w9el('p','Try reserving seats. This preview does not publish an event or notify players.'));
+ const body=w9el('div','Loading games and approved members…');
+ dialog.append(body);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+ try{
+  const [games,roster,metadata]=await Promise.all([v11library(),w9api('adminMembersV102'),v12metadata()]);
+  if(!dialog.open||auth.currentUser!==user||w9role!=='Admin'){dialog.close();return;}
+  const players=roster.members.filter(p=>p.status==='Approved').sort((a,b)=>a.displayName.localeCompare(b.displayName));
+  const game=w9el('select'),start=w9el('input'),capacity=w9el('select'),player=w9el('select'),table=w9el('div');
+  const booked=new Map();
+  const label=(name,field)=>{const node=w9el('label',name);node.style.display='grid';node.style.marginBlock='.65rem';node.append(field);return node;};
+  game.append(new Option('Choose a board game',''),...games.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(g=>new Option(g.name,g.id)));
+  start.type='datetime-local';
+  for(let i=1;i<=12;i++)capacity.append(new Option(String(i),String(i)));
+  capacity.value='6';
+  const add=v11btn('Reserve seat',()=>{
+   const chosen=players.find(p=>p.memberID===player.value);
+   if(!chosen||booked.has(chosen.memberID)||booked.size>=Number(capacity.value))return;
+   booked.set(chosen.memberID,chosen.displayName);draw();
+  });
+  const status=w9el('p');status.setAttribute('aria-live','polite');
+  const draw=()=>{
+   const size=Number(capacity.value);
+   for(const option of capacity.options)option.disabled=Number(option.value)<booked.size;
+   player.replaceChildren(new Option('Choose an approved player',''),...players.filter(p=>!booked.has(p.memberID)).map(p=>new Option(p.displayName,p.memberID)));
+   add.disabled=true;
+   status.textContent=booked.size+' of '+size+' seats reserved · '+(size-booked.size)+' open';
+   table.replaceChildren();
+   const selected=games.find(g=>g.id===game.value);
+   if(selected){
+    const title=w9el('h3',selected.name);
+    title.style.textAlign='center';
+    const cover=v12gameMeta(selected).image;
+    if(typeof cover==='string'&&cover.startsWith('https://')){
+     const img=w9el('img');img.src=cover;img.alt=selected.name+' box cover';
+     img.style.cssText='display:block;width:8rem;height:8rem;object-fit:contain;margin:.5rem auto';
+     title.append(img);
+    }
+    table.append(title);
+   }
+   const chairs=w9el('ol');chairs.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding-left:1.5rem';
+   for(const [id,name] of booked){
+    const seat=w9el('li',name+' · Confirmed');
+    const remove=v11btn('Remove',()=>{booked.delete(id);draw();});remove.setAttribute('aria-label','Remove '+name);seat.append(' ',remove);chairs.append(seat);
+   }
+   for(let i=booked.size;i<size;i++)chairs.append(w9el('li','Open seat'));
+   table.append(chairs);
+  };
+  player.onchange=()=>{add.disabled=!player.value||booked.size>=Number(capacity.value);};
+  game.onchange=capacity.onchange=draw;
+  body.replaceChildren(label('Game',game),label('Date and time',start),label('Total seats',capacity),label('Reserve Seats for Players',player),add,status,table);
+  draw();
+ }catch(error){if(dialog.open)body.textContent='Could not load the preview. Close it and try again.';}
+}));
+let v104roomID='';const V104_RECEIVER='https://joey.tail932da5.ts.net';
 async function v104sendRoom(action,id='',resource){
   const user=auth.currentUser;
   if(w9role!=='Admin'||!user)throw Error('Sign in as the President to control the game room.');
