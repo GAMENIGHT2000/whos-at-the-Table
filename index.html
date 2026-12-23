@@ -915,6 +915,8 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
    time.append(new Option(label,value));
   }
   time.value='18:00';
+  for(let i=1;i<=12;i++)capacity.append(new Option(String(i),String(i)));
+  capacity.value='6';
   const search=w9el('input');search.type='search';search.placeholder='Find an approved player';
   const draftKey='rdu-scheduled-game-draft:'+user.uid;
   try{
@@ -950,9 +952,7 @@ adminTiles.append(v103tile(['','♟','Scheduled Game Preview'],async()=>{
     saveNotice.textContent='Draft saved on this device.';
    }catch{saveNotice.textContent='This browser could not save the draft.';}
   },true);
-  for(let i=1;i<=12;i++)capacity.append(new Option(String(i),String(i)));
 
-  if(!capacity.value)capacity.value='6';
   const status=w9el('p');status.setAttribute('aria-live','polite');
   const draw=()=>{
    const size=Number(capacity.value);
