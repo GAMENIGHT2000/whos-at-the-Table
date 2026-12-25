@@ -4669,7 +4669,13 @@ function rduRelationshipMarkers(player){
       dialog.append(v11node('h3',label),v11node('p',description));
       if(count!=null)dialog.append(v11node('p',count+' received this season.'));
       const games=kind==='ko'?player.koGames:kind==='skull'?player.annihilationGames:[];
-      const details=kind==='rival'?player.rivals:games?.map(game=>game.title+' · '+w9localDate(game.date)+' · vs. '+game.opponent);
+      const records=player.rivalRecords;
+      const details=kind==='rival'?(records?.map(rival=>{
+        const undecided=rival.played-rival.wins-rival.opponentWins;
+        return rival.name+' · '+rival.played+' '+(rival.played===1?'game':'games')+' played · '+
+          player.name+' '+rival.wins+' wins · '+rival.name+' '+rival.opponentWins+' wins'+
+          (undecided?' · '+undecided+' tied or unranked':'');
+      })??player.rivals):games?.map(game=>game.title+' · '+w9localDate(game.date)+' · vs. '+game.opponent);
       if(details?.length){
         const list=v11node('ul');
         for(const detail of details)list.append(v11node('li',detail));
