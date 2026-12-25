@@ -162,7 +162,7 @@ async function rduCoreFetch(url,options){
       ...options,signal:AbortSignal.timeout(20000)
     });
   }
-  const cloudSessionActions = ['playersV101','leaderV101','deleteUnrecordedLog','memberStateV111','adminMembersV102','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
+  const cloudSessionActions = ['playersV101','leaderV101','rduRelationshipDetails','deleteUnrecordedLog','memberStateV111','adminMembersV102','openCommunityV101','joinCommunityV101','draftCommunityV101','discardCommunityV101','saveV101'];
   if (rduCloudReadsEnabled && (cloudSessionActions.includes(request.action) || request.action === 'listLogsV13' ||
       request.action === 'rduChampions' && ['counts','active'].includes(request.operation) ||
       request.action === 'playReviewV101' && w9role!=='Officer' && ['list','deny','delete'].includes(request.operation))) {
@@ -2149,7 +2149,12 @@ v101leaders=async function(){
         icon.className='rduDistinction';
         if(distinctionArt[flag]){icon.src=distinctionArt[flag];icon.alt=label;}
         else{icon.setAttribute('role','img');icon.setAttribute('aria-label',label);}
-        title.append(icon);
+        const button=v11btn('',()=>rduOpenLeaderboardBadge(label));
+        button.classList.add('rduRelationshipMarker');
+        button.setAttribute('aria-label',label);
+        button.setAttribute('aria-haspopup','dialog');
+        button.append(icon);
+        title.append(button);
       }
       if(title&&player.id){
         const name=v11btn(player.rank+'. '+player.name,()=>rdu143OpenMemberProfile(player.id));
@@ -2212,10 +2217,15 @@ v101leaders=async function(){
   const first=load('season',tabs.firstElementChild);
   rduChampionAPI('counts').then(({counts})=>{championships=counts||{};if(rows.isConnected&&activeRows.length)draw();}).catch(()=>{});
   w9api('rduRelationships').then(({players,viewer})=>{
-    relationships=new Map([...players,viewer].map(player=>[player.id,player]));
+    for(const player of [...players,viewer])relationships.set(player.id,{...player,...relationships.get(player.id)});
     if(rows.isConnected&&activeRows.length)draw();
   }).catch(()=>{});
   w9api('rduDistinctionArt').then(response=>{distinctionArt=response.art||{};if(rows.isConnected&&activeRows.length)draw();}).catch(()=>{});
+  try{
+    const {players}=await w9api('rduRelationshipDetails');
+    for(const player of players)relationships.set(player.id,{...relationships.get(player.id),...player});
+    if(rows.isConnected&&activeRows.length)draw();
+  }catch{}
   await first;
   if(!secondary.isConnected)return;
   const r=await w9api('leaderV101');
@@ -4633,13 +4643,22 @@ async function rdu143ProfileSummary(panel,label){
   await load();
 }
 
+function rduOpenLeaderboardBadge(label){
+  const trigger=document.activeElement;
+  const dialog=v11node('dialog',undefined,'v103dialog');
+  dialog.setAttribute('aria-label',label);
+  dialog.append(v11node('h3',label),v11btn('Close',()=>dialog.close()));
+  dialog.addEventListener('close',()=>{dialog.remove();trigger?.focus();},{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function rduRelationshipMarkers(player){
   const markers=v11node('span',undefined,'rduRelationshipMarkers');
   for(const [show,symbol,label,kind,description,count] of [
     [player.fellowship,'○','Fellowship','fellowship','You’ve played together in cooperative games or on the same team enough times to earn Fellowship.'],
-    [player.rival,'●','Rival','rival','Your head-to-head results reached the rivalry threshold this season.'],
-    [player.ko,'🩸','KO','ko','A large defeat based on the score gap compared with the game’s average score.',player.ko],
-    [player.annihilated,'☠','Annihilation','skull','A defeat with an even larger score gap than a KO.',player.annihilated]
+    [player.rivals?.length||player.rival,'⚔','Rivals','rival','These head-to-head matchups reached the rivalry threshold this season.'],
+    [player.koGames?.length??player.ko,'🩸','KO','ko','A large defeat based on the score gap compared with the game’s average score.',player.koGames?.length??player.ko],
+    [player.annihilationGames?.length??player.annihilated,'☠','Annihilation','skull','A defeat with an even larger score gap than a KO.',player.annihilationGames?.length??player.annihilated]
   ]){
     if(!show)continue;
     const summary=count==null?label:label+' defeats received: '+count;
@@ -4649,6 +4668,13 @@ function rduRelationshipMarkers(player){
       dialog.setAttribute('aria-label',label);
       dialog.append(v11node('h3',label),v11node('p',description));
       if(count!=null)dialog.append(v11node('p',count+' received this season.'));
+      const games=kind==='ko'?player.koGames:kind==='skull'?player.annihilationGames:[];
+      const details=kind==='rival'?player.rivals:games?.map(game=>game.title+' · '+w9localDate(game.date)+' · vs. '+game.opponent);
+      if(details?.length){
+        const list=v11node('ul');
+        for(const detail of details)list.append(v11node('li',detail));
+        dialog.append(list);
+      }else if((kind==='ko'||kind==='skull')&&!games)dialog.append(v11node('p','Game details are unavailable here.'));
       const close=v11btn('Close',()=>dialog.close());
       dialog.append(close);
       dialog.addEventListener('close',()=>{dialog.remove();marker.focus();},{once:true});
