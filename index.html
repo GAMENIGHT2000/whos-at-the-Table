@@ -586,14 +586,38 @@ const v14logTitle=w9el('strong');
 const v14changeGame=w9button('Change game',()=>{
   v14logPicker.hidden=false;
   v14logHint.hidden=true;
+  updateLogDuration();
   v14logPicker.querySelector('.v102catalog input').focus();
 });
 v14logHint.append(w9el('span','Logging a play for'),v14logTitle,v14changeGame);
 v14logPicker.before(v14logHint);
+const logDurationLabel=w9el('label','Duration (minutes)');
+const logDuration=w9el('input');
+logDuration.id='rduLogDuration';
+logDuration.type='number';logDuration.inputMode='numeric';logDuration.min='1';logDuration.max='1440';logDuration.step='1';
+logDuration.placeholder='Enter actual minutes';
+const logDurationHint=w9el('small','Enter how long the game took.');
+logDuration.setAttribute('aria-describedby','rduLogDurationHint');
+logDurationHint.id='rduLogDurationHint';
+logDurationLabel.append(logDuration,logDurationHint);
+logDurationLabel.hidden=true;
+v14logHint.after(logDurationLabel);
+let logDurationGame='';
+function updateLogDuration(){
+ const id=v14logHint.hidden?'':$('playGame').value;
+ logDurationLabel.hidden=!id;
+ if(id===logDurationGame)return;
+ logDurationGame=id;
+ const game=libraryGames.find(item=>String(item.gameID)===id);
+ const listed=Number(game?.playMinutes);
+ logDuration.value=Number.isSafeInteger(listed)&&listed>0?String(listed):'';
+ logDurationHint.textContent=logDuration.value?'Suggested by BoardGameGeek. Change this to the actual time if needed.':'Enter how long the game took.';
+}
 function v14showTrackedGame(){
   const label=$('playGame').selectedOptions[0]?.textContent;
   v14logTitle.textContent=label||'';
   v14logPicker.hidden=!v14logHint.hidden&&!!$('playGame').value;
+  updateLogDuration();
 }
 function v14showLogPicker(tracked){
   v14logHint.hidden=!tracked||!$('playGame').value;
@@ -2042,7 +2066,7 @@ v112scoreUI=function(){
   rduDrawTeamSetup();
 };
 rduMode.onchange=v112scoreUI;
-v112form.onsubmit=(e,onSaved)=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});onSaved?.(r);if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
+v112form.onsubmit=(e,onSaved)=>{e.preventDefault();if(!v112current||!v101session||v112current.editable===false)return;return w9run(async()=>{const sid=v101session,mode=$('sessionMode').value,players=mode==='Team vs. Team'?[...rduAssignments.values()]:[...$('playerRows').children].filter(b=>b.querySelector(".playerID").value).map(b=>{const sel=b.querySelector('.playerID').value,score=b.querySelector('.score').value;return {id:sel==='__guest__'?'':sel,guest:sel==='__guest__'?b.querySelector('.guestName').value:'',score,outcome:mode==='Competitive'&&score===''?b.dataset.outcome:'',place:b.querySelector('.rduManualPlace')?.value||''};});const anyScore=players.some(p=>p.score!==''),allScore=players.every(p=>p.score!=='');if(mode==='Competitive'&&anyScore&&!allScore)throw Error('Enter a score for each player, or leave all scores blank and select Win / Lose.');if(mode==='Competitive'&&!anyScore&&players.some(p=>!p.outcome&&!p.place))throw Error('Choose Win or Lose for each player without a score.');for(const player of players)if(!player.outcome&&player.place)player.outcome=Number(player.place)===1?'Win':'Placed';const order=mode!=='Competitive'||!anyScore?'manual':$('scoreOrder').value==='low'?'low':'high';if(v112current.locked&&order!==v112current.order)throw Error('This session already uses '+(v112current.order==='manual'?'Win / Lose':'numerical scores')+'.');const expansions=[...$('sessionExp').querySelectorAll('input:checked')].map(c=>c.value);clearTimeout(rduDraftTimer);if(rduPendingDraft?.session.id===sid)rduPendingDraft=null;if(!logDurationLabel.hidden&&!logDuration.checkValidity()){logDuration.reportValidity();return;}const r=await w9api('saveV101',{sessionID:sid,requestID:rduResultRequest(sid),mode,order,players,expansions,...(!logDurationLabel.hidden?{durationMinutes:logDuration.value===''?null:Number(logDuration.value)}:{}),...(rduLogTeachers?.session===sid&&rduLogTeachers.dirty?{teachers:rduLogTeachers.ids}:{}),...(mode==='Team vs. Team'?{teams:[...rduTeams.values()],winners:[...rduWinners]}:{})});onSaved?.(r);if(v101session===sid){v112current={...v112current,locked:true,editable:false};rduResetLogForm({keepReview:true});$('pageNotice').textContent=r.pending?'Submitted for President approval.':r.awardsEvaluated===false?'Game results saved. Open My Achievements to finish checking awards.':'✓ Game results saved for the table.';}v104cache.delete(auth.currentUser?.uid+'|leaderV101|{}');v103awardCheck();});};
 // Overall standings use the protected period endpoint. Sort only the rows on screen.
 function rduStandingsLabel(kind,start){
   const year=start.slice(0,4);
