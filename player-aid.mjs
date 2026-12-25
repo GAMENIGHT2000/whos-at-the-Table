@@ -100,50 +100,110 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   }
   async function shelves() {
     screen('Games');
+    const searchLabel = el('label', 'Search games');
+    searchLabel.className = 'aid-shelf-search';
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = 'Game or expansion name';
+    search.disabled = true;
+    searchLabel.append(search);
+    const matches = el('div');
+    matches.className = 'aid-shelf-matches';
     const grid = el('div');
     grid.className = 'aid-shelf-grid';
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Shelves');
     const results = el('div');
     results.className = 'aid-shelf-results';
-    content.append(el('p', 'Shelves'), grid, results);
+    content.append(searchLabel, matches, el('p', 'Shelves'), grid, results);
     status.textContent = 'Loading shelves…';
     try {
       const {shelves: catalog} = await import('./game-shelves.mjs?v=1');
       if (!grid.isConnected) return;
       status.textContent = '';
+      const tiles = new Map();
+      function showShelf(number, selection) {
+        for (const [shelf, tile] of tiles) tile.setAttribute('aria-pressed', String(shelf === number));
+        matches.replaceChildren();
+        status.textContent = '';
+        results.replaceChildren(el('h3', 'Shelf ' + number));
+        const rows = catalog[number] ?? [];
+        if (!rows.length) {
+          results.append(el('p', 'No games cataloged on this shelf.'));
+          return;
+        }
+        let selected;
+        for (const [rowLabel, games] of rows) {
+          results.append(el('h4', rowLabel));
+          const list = el('ul');
+          for (const entry of games) {
+            const [title, expansions] = entry;
+            const item = el('li');
+            const isSelected = entry === selection?.entry;
+            if (expansions.length) {
+              const details = el('details');
+              const summary = el('summary', title + ' +' + expansions.length);
+              const expansionList = el('ul');
+              for (const expansion of expansions) expansionList.append(el('li', expansion));
+              details.open = isSelected && Boolean(selection.expansion);
+              details.append(summary, expansionList);
+              item.append(details);
+            } else {
+              item.textContent = title;
+            }
+            if (isSelected) {
+              item.classList.add('aid-shelf-selected');
+              item.tabIndex = -1;
+              selected = item;
+            }
+            list.append(item);
+          }
+          results.append(list);
+        }
+        if (selected) {
+          status.textContent = selection.entry[0] + ' · Shelf ' + number + ' · ' + selection.rowLabel;
+          selected.focus({preventScroll:true});
+          selected.scrollIntoView({block:'nearest'});
+        }
+      }
       for (let number = 1; number <= 37; number++) {
         const tile = button(String(number), () => {
-          for (const peer of grid.children) peer.setAttribute('aria-pressed', String(peer === tile));
-          results.replaceChildren(el('h3', 'Shelf ' + number));
-          const rows = catalog[number] ?? [];
-          if (!rows.length) {
-            results.append(el('p', 'No games cataloged on this shelf.'));
-            return;
-          }
-          for (const [rowLabel, games] of rows) {
-            results.append(el('h4', rowLabel));
-            const list = el('ul');
-            for (const [title, expansions] of games) {
-              const item = el('li');
-              if (expansions.length) {
-                const details = el('details');
-                const summary = el('summary', title + ' +' + expansions.length);
-                const expansionList = el('ul');
-                for (const expansion of expansions) expansionList.append(el('li', expansion));
-                details.append(summary, expansionList);
-                item.append(details);
-              } else {
-                item.textContent = title;
-              }
-              list.append(item);
-            }
-            results.append(list);
-          }
+          search.value = '';
+          showShelf(number);
         }, grid);
         tile.setAttribute('aria-label', 'Shelf ' + number);
         tile.setAttribute('aria-pressed', 'false');
+        tiles.set(number, tile);
       }
+      const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+        .replace(/[^a-z0-9]+/g, ' ').trim();
+      const locations = Object.entries(catalog).flatMap(([number, rows]) =>
+        rows.flatMap(([rowLabel, entries]) => entries.map((entry, index) => ({
+          number:Number(number), rowLabel, entry, spot:index + 1
+        }))));
+      search.disabled = false;
+      search.addEventListener('input', () => {
+        matches.replaceChildren();
+        status.textContent = '';
+        const query = normalize(search.value);
+        if (!query) return;
+        const hits = locations.flatMap(location => {
+          const [title, expansions] = location.entry;
+          const name = normalize(title);
+          if (name.includes(query)) return [{...location, rank:name === query ? 0 : name.startsWith(query) ? 1 : 2}];
+          const expansion = expansions.find(value => normalize(value).includes(query));
+          return expansion ? [{...location, expansion, rank:3}] : [];
+        }).sort((a,b) => a.rank - b.rank || a.entry[0].localeCompare(b.entry[0]) || a.number - b.number);
+        status.textContent = hits.length ? (hits.length > 12 ? 'Showing 12 of ' : '') + hits.length +
+          (hits.length === 1 ? ' match' : ' matches') : 'No shelved games match that search.';
+        for (const hit of hits.slice(0,12)) {
+          const result = button(hit.expansion || hit.entry[0], () => {
+            search.value = '';
+            showShelf(hit.number, hit);
+          }, matches);
+          result.append(el('small', 'Shelf ' + hit.number + ' · ' + hit.rowLabel + ' · Box ' + hit.spot));
+        }
+      });
     } catch {
       if (grid.isConnected) status.textContent = 'Could not load shelves. Reopen Games to try again.';
     }

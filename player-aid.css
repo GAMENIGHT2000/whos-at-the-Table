@@ -63,6 +63,24 @@
 .aid-shelf-results > ul > li:nth-child(3n + 2) { background: #314355; }
 .aid-shelf-results > ul > li:nth-child(3n + 3) { background: #544133; }
 .aid-shelf-results summary { cursor: pointer; }
+.player-aid .aid-shelf-search input {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  margin: .25rem 0 0;
+}
+.aid-shelf-matches:not(:empty) {
+  display: grid;
+  gap: .25rem;
+  max-width: 26rem;
+  margin: .4rem 0;
+}
+.player-aid .aid-shelf-matches button { margin: 0; text-align: left; }
+.aid-shelf-matches small { display: block; color: #e3d7ef; }
+.aid-shelf-results > ul > .aid-shelf-selected {
+  box-shadow: inset 0 0 0 2px #f8cc77;
+  border-left-color: #f8cc77;
+}
 .rdu-rate-game .rdu-rate-count {
   display: inline-block;
   min-width: 1.3em;
