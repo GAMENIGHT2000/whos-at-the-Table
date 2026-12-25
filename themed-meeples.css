@@ -1,0 +1,23 @@
+.themed-dialog{width:min(100% - 1rem,760px);max-height:90dvh;overflow:auto;background:#211d30;color:#f7f0ff;border:1px solid #725b8c;border-radius:16px;padding:1rem}
+.themed-dialog header,.themed-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.45rem;margin:.4rem 0}
+.themed-dialog img,.themed-notice img{object-fit:contain;max-width:100%;height:auto;aspect-ratio:1}
+.themed-dialog img[width="256"]{display:block;margin:auto;width:min(65vw,256px)}
+.themed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(83px,1fr));gap:.35rem;margin:.5rem 0}
+.themed-tile{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:start;gap:.2rem;white-space:normal;padding:.4rem;font-size:.8rem;overflow-wrap:anywhere}
+.themed-tile img{width:min(100%,92px)}.themed-locked img{filter:brightness(.42) saturate(.15)}
+.themed-notice{padding:.7rem;margin:.5rem 0;border:1px solid #7c6146;border-radius:12px;background:#2c2336}
+.themed-notice button{margin:.15rem}.themed-celebration{background:radial-gradient(ellipse at top,#74553870,transparent 72%);animation:themed-in .45s ease-out}
+.themed-celebration h3,.themed-notice h3{color:#f4c76b}
+.themed-dialog textarea{width:100%;font-family:monospace}
+@keyframes themed-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.themed-celebration{animation:none}}
+
+.themed-celebration{position:relative;isolation:isolate}
+.themed-celebration::before{content:'✦         ✧             ✦';position:absolute;top:.1rem;right:.25rem;color:#f4c76b;opacity:.55;pointer-events:none;z-index:-1;animation:themed-sparkle .85s ease-out}
+@keyframes themed-sparkle{from{opacity:0;transform:translateY(5px)}to{opacity:.55;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.themed-celebration::before{animation:none}}
+
+.themed-notice .themed-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.themed-notice .themed-tile{background:#382945;color:#f7f0ff;padding:.2rem;border:1px solid #695578;min-height:44px}
+.themed-notice .themed-tile strong,.themed-notice .themed-tile small{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.themed-notice>button{font-size:.82rem;padding:.35rem .5rem}
