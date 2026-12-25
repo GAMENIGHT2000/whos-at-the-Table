@@ -1,6 +1,6 @@
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -118,7 +118,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     content.append(searchLabel, matches, el('p', 'Shelves'), grid, results);
     status.textContent = 'Loading shelves…';
     try {
-      const {shelves: catalog} = await import('./game-shelves.mjs?v=1');
+      const {shelves: catalog} = await import('./game-shelves.mjs?v=2');
       if (!grid.isConnected) return;
       status.textContent = '';
       const tiles = new Map();
@@ -137,19 +137,42 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
           results.append(el('h4', rowLabel));
           const list = el('ul');
           for (const entry of games) {
-            const [title, expansions] = entry;
+            const [title, expansions, bggID] = entry;
             const item = el('li');
             const isSelected = entry === selection?.entry;
+            const label = title + (expansions.length ? ' +' + expansions.length : '');
+            if (openGame) {
+              const gameButton = button(label, async () => {
+                const current = () => dialog.open && item.isConnected;
+                gameButton.disabled = true;
+                status.textContent = 'Opening ' + title + '…';
+                try {
+                  const route = await openGame({title,bggID});
+                  if (!current()) return;
+                  if (!route) {
+                    status.textContent = 'No game page is linked to ' + title + ' yet.';
+                    return;
+                  }
+                  dialog.close();
+                  route();
+                } catch {
+                  if (current()) status.textContent = 'Could not open ' + title + '. Try again.';
+                } finally {
+                  gameButton.disabled = false;
+                }
+              }, item);
+              gameButton.className = 'aid-shelf-game';
+            } else {
+              item.append(el('span',label));
+            }
             if (expansions.length) {
               const details = el('details');
-              const summary = el('summary', title + ' +' + expansions.length);
+              const summary = el('summary', 'Expansions');
               const expansionList = el('ul');
               for (const expansion of expansions) expansionList.append(el('li', expansion));
               details.open = isSelected && Boolean(selection.expansion);
               details.append(summary, expansionList);
               item.append(details);
-            } else {
-              item.textContent = title;
             }
             if (isSelected) {
               item.classList.add('aid-shelf-selected');

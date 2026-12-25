@@ -63,6 +63,21 @@
 .aid-shelf-results > ul > li:nth-child(3n + 2) { background: #314355; }
 .aid-shelf-results > ul > li:nth-child(3n + 3) { background: #544133; }
 .aid-shelf-results summary { cursor: pointer; }
+.player-aid .aid-shelf-game {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-height: 2.75rem;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.aid-shelf-results > ul > li:has(.aid-shelf-game) { padding-block: 0; }
+.aid-shelf-results > ul > li:has(.aid-shelf-game) details { padding-bottom: .45rem; }
 .player-aid .aid-shelf-search input {
   display: block;
   width: 100%;
@@ -78,8 +93,10 @@
 .player-aid .aid-shelf-matches button { margin: 0; text-align: left; }
 .aid-shelf-matches small { display: block; color: #e3d7ef; }
 .aid-shelf-results > ul > .aid-shelf-selected {
-  box-shadow: inset 0 0 0 2px #f8cc77;
-  border-left-color: #f8cc77;
+  background: linear-gradient(145deg,#ffe6a0,#f2bd4c 70%,#e5a62a);
+  color: #271802;
+  border-left-color: #a2640d;
+  font-weight: 650;
 }
 .rdu-rate-game .rdu-rate-count {
   display: inline-block;
