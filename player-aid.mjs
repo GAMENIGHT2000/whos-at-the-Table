@@ -322,7 +322,16 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
   function review(draft, entry, scores) {
     screen('Review scores');
     content.append(el('h3', entry.game.name), el('p', entry.order === 'low' ? 'Lowest score wins' : 'Highest score wins'));
-    const list = el('ul');
+          const durationLabel = el('label','Duration (minutes)');
+      const duration = el('input');
+      const suggested = Number(entry.game.playMinutes);
+      duration.type = 'number'; duration.inputMode = 'numeric'; duration.min = '1'; duration.max = '1440'; duration.step = '1';
+      duration.placeholder = 'Enter actual minutes';
+      duration.value = entry.durationMinutes === undefined ? (Number.isInteger(suggested) && suggested > 0 ? String(suggested) : '') : (entry.durationMinutes ?? '');
+      duration.disabled = Boolean(draft.pending || draft.submitted);
+      durationLabel.append(duration);
+      content.append(durationLabel);
+const list = el('ul');
     const ranked = draft.players.map((player, index) => ({...player, score:scores[index]}));
     ranked.sort((a,b) => (entry.order === 'low' ? 1 : -1) * (a.score - b.score));
     let place = 1;
@@ -340,7 +349,10 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     }
     if (!draft.pending) {
       button('Edit sheet', () => sheet(draft));
-      button('Save Scores', () => selectTeachers(draft, entry, scores));
+      button('Save Scores', () => {
+          if (!duration.reportValidity()) return;
+          selectTeachers(draft, {...entry,durationMinutes:duration.value === '' ? null : Number(duration.value)}, scores);
+        });
     } else {
       confirmSaveButton(draft, entry, scores, 'Retry Save');
     }

@@ -87,7 +87,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 [data-seat-status="Maybe"] .rduSeatStatus{color:#ffdc9a}
 .v12quick button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
 .v11moods label:nth-child(4n+1) button{border-color:#c6a3ff}.v11moods label:nth-child(4n+2) button{border-color:#84d6c1}.v11moods label:nth-child(4n+3) button{border-color:#ffc088}.v11moods label:nth-child(4n) button{border-color:#f794b6}
-</style><link rel="stylesheet" href="./player-aid.css?v=score-sheet-grid-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
+</style><link rel="stylesheet" href="./player-aid.css?v=score-sheet-duration-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
 <style>
 .scheduled-game-dialog{box-sizing:border-box;width:min(96vw,62rem);max-width:96vw;max-height:94dvh;overflow:auto;padding:clamp(1rem,3vw,1.6rem);border:1px solid #555166;border-radius:1rem;background:#1e1d28;color:#f8f6ff}
 .scheduled-game-dialog::backdrop{background:#0d0c16b8}
@@ -1453,7 +1453,7 @@ function v11showPerson(p){const d=v11node('dialog',undefined,'v103dialog');d.app
 function v11seat(p){const b=v11btn('',()=>v11showPerson(p));b.className='v11seat'+(p.status==='Here'?' here':'');b.dataset.seatStatus=p.status;b.setAttribute('aria-label',p.name+' — '+(p.status==='Maybe'?'Maybe':p.status==='Here'?'Here':'Coming'));b.append(v11img(p),v11node('span',p.name),v11node('small',p.status==='Maybe'?'Maybe':p.status==='Here'?'Here':'Going','rduSeatStatus'));if(p.moods?.length)b.append(v11node('em',p.moods[0].split(' ')[0]));return b;}
 function v11table(people){people=people.filter(person=>['Yes','Maybe','Here'].includes(person.status));const root=v11node('div',undefined,'v11table'),top=v11node('div',undefined,'v11seats'),bottom=v11node('div',undefined,'v11seats'),all=[];for(const p of people){all.push(p);if(p.guest)all.push({name:p.name+' +1',color:p.color,status:p.status,eta:p.eta,moods:[],note:'Guest',games:[]});}all.forEach((p,i)=>(i<Math.ceil(all.length/2)?top:bottom).append(v11seat(p)));const table=v11node('div',undefined,'rduWoodTable');table.setAttribute('aria-hidden','true');table.append(v11node('i'),v11node('i'),v11node('i'));root.append(top,table,bottom);return root;}
 async function v11write(action,fields={},after){if(v11writing)return;const epoch=w9epoch;v11writing=true;$('pageNotice').textContent='Saving…';try{await w9api(action,fields);if(epoch!==w9epoch)return;$('pageNotice').textContent='✓ Saved';await v11refresh(true);if(epoch!==w9epoch)return;if(after)after();}catch(e){if(epoch===w9epoch)$('pageNotice').textContent=e.message;}finally{if(epoch===w9epoch)v11writing=false;}}
-async function v11library(){if(v11catalog)return v11catalog;const r=await w9api('listGroupLibrary');v11catalog=r.games.filter(g=>!g.isExpansion).map(g=>({id:g.gameID,name:g.name,bggID:g.bggID}));return v11catalog;}
+async function v11library(){if(v11catalog)return v11catalog;const r=await w9api('listGroupLibrary');v11catalog=r.games.filter(g=>!g.isExpansion).map(g=>({id:g.gameID,name:g.name,bggID:g.bggID,playMinutes:g.playMinutes}));return v11catalog;}
 function v11gameSearch(onPick){const box=v11node('div',undefined,'v11requests'),input=v11node('input'),results=v11node('div');input.type='search';input.placeholder='Search game library…';input.setAttribute('aria-label','Search game library');let seq=0;input.oninput=async()=>{const ticket=++seq,q=input.value.trim().toLowerCase();results.replaceChildren();if(!q)return;try{const games=await v11library();if(ticket!==seq||!box.isConnected)return;for(const g of games.filter(g=>g.name.toLowerCase().includes(q)).slice(0,8))results.append(v11btn(g.name,()=>{onPick(g);input.value='';results.replaceChildren();}));if(!results.children.length)results.textContent='No matching game.';}catch(e){results.textContent=e.message;}};box.append(input,results);return box;}
 function v11moodRender(){if(!v11hub)return;const m=v11hub.mood;v11moodBox.replaceChildren();const list=v11node('div',undefined,'v11moods'),controls=[],v13MoodStatus=v11node('p');v13MoodStatus.setAttribute('role','status');for(const mood of V11_MOODS){const label=v11node('label'),c=v11node('input');c.type='checkbox';c.hidden=true;c.checked=m.moods.slice(0,1).includes(mood);c.value=mood;controls.push(c);const b=v11btn(mood,async()=>{
   if(v11writing)return;
@@ -2116,13 +2116,19 @@ v101leaders=async function(){
     const field=sort.value;
     const data=[...activeRows];
     if(field!=='rank')data.sort((a,b)=>{
+        if((a.rank==null)!==(b.rank==null))return Number(a.rank==null)-Number(b.rank==null);
       if(a[field]==null||b[field]==null)return Number(a[field]==null)-Number(b[field]==null);
       return (field==='averageFinish'?a[field]-b[field]:b[field]-a[field])||a.rank-b.rank;
     });
     rows.replaceChildren();
     if(!data.length)rows.append(v11node('p','No qualifying results yet.'));
     for(const player of data){
-      const card=w9card(rows,player.rank+'. '+player.name,'');
+              const label=player.rank==null?player.name:player.rank+'. '+player.name;
+const card=w9card(rows,label,'');
+        if(player.rank==null){
+          const needed=player.minimumPlays-player.plays;
+          card.append(v11node('small','Unranked · '+needed+' more '+(needed===1?'game':'games')+' to rank','v112stats'));
+        }
       const numbers=v11node('div',undefined,'rduScoreNumbers');
       for(const [symbol,label,value] of [['▦','Plays',player.plays],['◆','Wins',player.wins],['■','Losses',player.losses]]){
         const stat=v11node('span');
@@ -2157,7 +2163,7 @@ v101leaders=async function(){
         title.append(button);
       }
       if(title&&player.id){
-        const name=v11btn(player.rank+'. '+player.name,()=>rdu143OpenMemberProfile(player.id));
+        const name=v11btn(label,()=>rdu143OpenMemberProfile(player.id));
         const text=[...title.childNodes].find(node=>node.nodeType===Node.TEXT_NODE);
         if(text)text.replaceWith(name);else title.prepend(name);
         if(relationships.has(player.id))title.append(rduRelationshipMarkers(relationships.get(player.id)));
@@ -6095,7 +6101,7 @@ v111firstBtn.onclick = async () => {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=score-sheet-grid-1');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=score-sheet-duration-1');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
@@ -6124,7 +6130,7 @@ v111firstBtn.onclick = async () => {
         if (!session?.id) throw Error('Could not open the score sheet session. Retry to save.');
         const receipt=await w9api('saveV101',{
           sessionID:session.id,requestID:entry.requestID,mode:'Competitive',order:entry.order,
-          players:players.map((player,index) => ({id:player.id,score:entry.scores[index]})),expansions:[],...(entry.teachers?.length ? {teachers:entry.teachers} : {})
+          players:players.map((player,index) => ({id:player.id,score:entry.scores[index]})),durationMinutes:entry.durationMinutes??null,expansions:[],...(entry.teachers?.length ? {teachers:entry.teachers} : {})
         });
         return receipt.pending===true?{sessionID:session.id,requestID:entry.requestID}:null;
       },
