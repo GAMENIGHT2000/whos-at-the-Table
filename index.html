@@ -2224,7 +2224,7 @@ const card=w9card(rows,label,'');
           title.append(trophy);
         }
       }
-      if(player.winningStreak)card.append(rdu143StreakBadge(player.winningStreak,true));
+      if(Number.isInteger(player.winningStreak)&&player.winningStreak>=3)card.append(rdu143StreakBadge(player.winningStreak,true,player.winStreakChampion));
       if(player.losingStreak)card.append(rdu143StreakBadge(player.losingStreak,false));
       if(player.movement!==undefined){
         const delta=player.movement;
@@ -4500,8 +4500,8 @@ function rduScoreArtwork(kind,colors){
   }));
   return art;
 }
-function rdu143StreakBadge(count,winning){
-  const label=winning?'Current Win Streak Champion':'Current Losing Streak';
+function rdu143StreakBadge(count,winning,champion=true){
+  const label=winning?(champion?'Current Win Streak Champion':'Current Win Streak'):'Current Losing Streak';
   const badge=v11node('details',undefined,'rdu143StreakBadge');
   const summary=v11node('summary');
   const palette=winning?['#bd3d42','#ff972e','#ffe67a']:['#516287','#91afd0','#87daff'];
