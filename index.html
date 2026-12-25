@@ -5677,32 +5677,30 @@ async function rduOpenRatePlays(date){
     const {items}=await rduGameNightSurveyRead;
     if(!dialog.open||!root.isConnected)return;
     const games=date?items.filter(item=>item.date===date):items;
-    if(date&&games.length){
-      dialog.close();
-      rduOpenNextDaySurvey(games);
-      return;
-    }
     root.replaceChildren();
     if(!games.length){
       root.append(v11node('p',date?'You have no unrated plays for this recap.':'You’re caught up on play ratings.'));
       return;
     }
-    const byDay=new Map();
-    for(const item of games){
-      if(!byDay.has(item.date))byDay.set(item.date,[]);
-      byDay.get(item.date).push(item);
-    }
-    for(const [played,plays] of byDay){
-      const card=w9card(root,played,plays.length+' '+(plays.length===1?'game':'games'));
-      card.append(v11btn('Rate these plays',()=>{
+    let played='';
+    for(const game of games){
+      if(!date&&game.date!==played){
+        played=game.date;
+        root.append(v11node('h3',w9localDate(played)));
+      }
+      const rate=v11btn(game.title,()=>{
         dialog.close();
-        rduOpenNextDaySurvey(plays);
-      },true));
+        rduOpenNextDaySurvey([game],()=>rduOpenRatePlays(date));
+      },true);
+      rate.setAttribute('aria-label','Rate '+game.title);
+      rate.style.display='block';
+      rate.style.marginBlock='.35rem';
+      root.append(rate);
     }
   }catch(error){if(dialog.open)root.textContent='Play ratings unavailable. Try again.';}
 }
 
-function rduOpenNextDaySurvey(games){
+function rduOpenNextDaySurvey(games,onDone){
   const root=rduSurveyDialog('Game Night Feedback'),dialog=root.closest('dialog');
   const status=v11node('p');
   status.setAttribute('role','status');
@@ -5749,6 +5747,7 @@ function rduOpenNextDaySurvey(games){
       if(!dialog.open)return;
       dialog.close();
       if(w9page==='notifications')v11renderNotes();
+      if(onDone){void onDone();return;}
       if(selected.length===games.length){
         const prompt=rduSurveyDialog('Help plan the next Game Night');
         prompt.append(v11node('p','Want to tell us which games you’d like to play next week?'),
@@ -5759,6 +5758,7 @@ function rduOpenNextDaySurvey(games){
     finally{for(const button of enabled)button.disabled=false;}
   },true);
   root.append(status,save);
+  if(onDone)root.append(v11btn('Back to Rate Plays',()=>{dialog.close();void onDone();}));
 }
 
 onAuthStateChanged(auth,user => {
