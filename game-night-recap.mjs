@@ -69,7 +69,7 @@ const markup=`<dialog aria-label="Game Night Recap">
 </main>
 </dialog>`;
 
-export function openGameNightRecap(recap,meepleImage){
+export function openGameNightRecap(recap,meepleImage,onRatePlays){
   const host=document.createElement('div');
   const shadow=host.attachShadow({mode:'open'});
   const style=document.createElement('style');
@@ -210,6 +210,11 @@ export function openGameNightRecap(recap,meepleImage){
     }else{
       add(scene,'p',dateLabel(recap.date),'eyebrow');add(scene,'h1','That’s a wrap');
       add(scene,'p',games.length+' recorded '+(games.length===1?'game':'games')+' · '+players.size+' players');
+    }
+    if(kind==='outro'&&onRatePlays){
+      const rate=add(scene,'button','Rate Plays','primary');
+      rate.type='button';
+      rate.onclick=()=>{dialog.close();onRatePlays();};
     }
     back.disabled=index===0;
     next.disabled=index===slides.length-1;
