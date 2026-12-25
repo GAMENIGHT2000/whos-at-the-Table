@@ -2125,11 +2125,7 @@ v101leaders=async function(){
     for(const player of data){
               const label=player.rank==null?player.name:player.rank+'. '+player.name;
 const card=w9card(rows,label,'');
-        if(player.rank==null){
-          const needed=player.minimumPlays-player.plays;
-          card.append(v11node('small','Unranked · '+needed+' more '+(needed===1?'game':'games')+' to rank','v112stats'));
-        }
-      const numbers=v11node('div',undefined,'rduScoreNumbers');
+        const numbers=v11node('div',undefined,'rduScoreNumbers');
       for(const [symbol,label,value] of [['▦','Plays',player.plays],['◆','Wins',player.wins],['■','Losses',player.losses]]){
         const stat=v11node('span');
         const icon=v11node('b',symbol);
@@ -2187,7 +2183,10 @@ const card=w9card(rows,label,'');
           delta>0?'rduRankUp':delta<0?'rduRankDown':'rduRankNeutral'));
       }
       if(player.avatar){const img=v11node('img');img.src=player.avatar;img.className='v102avatar';img.alt='';card.prepend(img);}
-      card.append(v11node('small','Win rate: '+(player.winRate==null?'N/A':(100*player.winRate).toFixed(1)+'%')+
+      if(player.rank==null){
+        const needed=player.minimumPlays-player.plays;
+        card.append(v11node('small','Unranked · '+needed+' '+(needed===1?'game':'games')+' to rank','v112stats'));
+      }else card.append(v11node('small','Win rate: '+(player.winRate==null?'N/A':(100*player.winRate).toFixed(1)+'%')+
         ' · Average finish: '+(player.averageFinish==null?'N/A':player.averageFinish.toFixed(2)),'v112stats'));
     }
   }
