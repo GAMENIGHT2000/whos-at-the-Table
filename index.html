@@ -136,6 +136,8 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 .achievement-receipt>[role=status]:empty{display:none}
 </style>
 <style>
+.rduUnrankedDivider{grid-column:1/-1;display:flex;align-items:center;gap:.65rem;margin:.45rem 0 .2rem;color:inherit;font-size:.85rem;font-weight:700}
+.rduUnrankedDivider::after{content:'';flex:1;border-top:1px solid currentColor;opacity:.28}
 .rduStandingsToolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .65rem}
 .rduStandingsToolbar .rduScorePeriod{margin:0}
 .rduRankThreshold:not([hidden]){display:inline-block;padding:.2rem .5rem;border:1px solid #bfa464;border-radius:999px;color:#ffe2a4;background:#342819;font-weight:700;white-space:nowrap}
@@ -2140,8 +2142,13 @@ v101leaders=async function(){
     });
     rows.replaceChildren();
     if(!data.length)rows.append(v11node('p','No qualifying results yet.'));
+    let unrankedDividerShown=false;
     for(const player of data){
-              const label=player.rank==null?player.name:player.rank+'. '+player.name;
+              if(player.rank==null&&!unrankedDividerShown){
+        rows.append(v11node('h4','Unranked','rduUnrankedDivider'));
+        unrankedDividerShown=true;
+      }
+      const label=player.rank==null?player.name:player.rank+'. '+player.name;
 const card=w9card(rows,label,'');
         const numbers=v11node('div',undefined,'rduScoreNumbers');
       for(const [symbol,label,value] of [['▦','Plays',player.plays],['◆','Wins',player.wins],['■','Losses',player.losses]]){
