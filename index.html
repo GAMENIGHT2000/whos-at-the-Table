@@ -4009,7 +4009,13 @@ const rdu143Panels=new Map();
 const rdu143TabLabels=['Customize Myself','Overview','My Achievements','View Others'];
 const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
 rdu143ProfileHeading.textContent='My Profile';
-rdu143ProfileHeading.after(rdu143Tabs);
+const rduPresidentProfileLink=$('adminLink');
+rduPresidentProfileLink.style.removeProperty('display');
+rduPresidentProfileLink.textContent='President Dashboard';
+rduPresidentProfileLink.onclick=()=>{
+  if(w9role==='Admin'&&auth.currentUser)w9show('admin');
+};
+rdu143ProfileHeading.after(rduPresidentProfileLink,rdu143Tabs);
 for(const label of rdu143TabLabels){
   const panel=v11node('div',undefined,'rdu143ProfilePanel');
   const button=v11btn(label,()=>rdu143ShowProfileTab(label));
@@ -6167,24 +6173,11 @@ const rduRulebookAdmin=v11btn('Manage Rulebooks',() => {
 adminSections[4].prepend(rduRulebookAdmin);
 
 const rduPlayerAidRole = () => ['Member','Officer','Admin'].includes(w9role) && !!auth.currentUser;
-const rduPresidentShortcut = v11btn('', () => {
-  if (w9role === 'Admin' && auth.currentUser) w9show('admin');
-});
-v112iconPaths.President = '<path d="M3 7l4 4 5-6 5 6 4-4-2 11H5L3 7zm3 14h12"/>';
-v112navButton(rduPresidentShortcut, 'President', 'President', 'President Dashboard');
-v111utility.append(rduPresidentShortcut);
-function rduUpdatePresidentShortcut() {
-  const visible = w9role === 'Admin' && !!auth.currentUser;
-  rduPresidentShortcut.hidden = !visible;
-  v111utility.style.gridTemplateColumns = visible ? 'repeat(5,minmax(0,1fr))' : '';
-}
-rduUpdatePresidentShortcut();
 let rduPlayerAidDialog;
 const rduPlayerAidApproved = w9approved;
 w9approved = function(role) {
   const result = rduPlayerAidApproved(role);
   v111firstBtn.hidden = !rduPlayerAidRole();
-  rduUpdatePresidentShortcut();
   return result;
 };
 const rduPlayerAidReset = w9reset;
@@ -6193,9 +6186,7 @@ w9reset = function() {
   rduReviewPlayDialog?.close();
   rduPlayerAidDialog?.close();
   v111firstBtn.hidden = true;
-  const result = rduPlayerAidReset();
-  rduUpdatePresidentShortcut();
-  return result;
+  return rduPlayerAidReset();
 };
 v112navButton(v111firstBtn,'First','Player Aid');
 v111firstBtn.hidden = !rduPlayerAidRole();
