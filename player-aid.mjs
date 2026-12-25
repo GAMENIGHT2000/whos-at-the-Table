@@ -80,6 +80,7 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
     for (const [icon, label, open] of [
       ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first], ['🧮', 'Score Sheets', scoreSheetStart],
       ['➕', 'Tracker', tracker], ['✋', 'I Passed!', passed], ['⏱', 'Turn Timer', timer],
+      ['▦', 'Games', shelves],
       ['🔊', 'Soundboard', () => { screen('Soundboard'); void soundboard.show(); }]
     ]) {
       const tile = button(label, () => {
@@ -96,6 +97,56 @@ export function openPlayerAid({owner, roster, first, log, games, saveResults, sa
       home();
     });
     mute.setAttribute('aria-pressed', String(!read('muted', false)));
+  }
+  async function shelves() {
+    screen('Games');
+    const grid = el('div');
+    grid.className = 'aid-shelf-grid';
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Shelves');
+    const results = el('div');
+    results.className = 'aid-shelf-results';
+    content.append(el('p', 'Shelves'), grid, results);
+    status.textContent = 'Loading shelves…';
+    try {
+      const {shelves: catalog} = await import('./game-shelves.mjs?v=1');
+      if (!grid.isConnected) return;
+      status.textContent = '';
+      for (let number = 1; number <= 37; number++) {
+        const tile = button(String(number), () => {
+          for (const peer of grid.children) peer.setAttribute('aria-pressed', String(peer === tile));
+          results.replaceChildren(el('h3', 'Shelf ' + number));
+          const rows = catalog[number] ?? [];
+          if (!rows.length) {
+            results.append(el('p', 'No games cataloged on this shelf.'));
+            return;
+          }
+          for (const [rowLabel, games] of rows) {
+            results.append(el('h4', rowLabel));
+            const list = el('ul');
+            for (const [title, expansions] of games) {
+              const item = el('li');
+              if (expansions.length) {
+                const details = el('details');
+                const summary = el('summary', title + ' +' + expansions.length);
+                const expansionList = el('ul');
+                for (const expansion of expansions) expansionList.append(el('li', expansion));
+                details.append(summary, expansionList);
+                item.append(details);
+              } else {
+                item.textContent = title;
+              }
+              list.append(item);
+            }
+            results.append(list);
+          }
+        }, grid);
+        tile.setAttribute('aria-label', 'Shelf ' + number);
+        tile.setAttribute('aria-pressed', 'false');
+      }
+    } catch {
+      if (grid.isConnected) status.textContent = 'Could not load shelves. Reopen Games to try again.';
+    }
   }
   async function pick(next, initial = [], showHome=true) {
     screen('Select players in seating order',showHome);

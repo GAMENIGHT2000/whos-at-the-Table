@@ -28,6 +28,51 @@
 .player-aid [aria-invalid=true] { border: 2px solid #ff969f; }
 .aid-controls, .aid-grid { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .5rem; }
 .aid-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.aid-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .3rem;
+  max-width: 16rem;
+}
+.player-aid .aid-shelf-grid button {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.aid-shelf-results h4 { margin: .4rem 0 0; }
+.aid-shelf-results > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin: 0 0 .6rem;
+  padding: .45rem;
+  border-bottom: .3rem solid #85604b;
+  background: #1a1327;
+  list-style: none;
+}
+.aid-shelf-results > ul > li {
+  flex: 1 1 7rem;
+  padding: .45rem .55rem;
+  border-left: .25rem solid #9773b1;
+  border-radius: .25rem;
+  background: #38274e;
+  overflow-wrap: anywhere;
+}
+.aid-shelf-results > ul > li:nth-child(3n + 2) { background: #314355; }
+.aid-shelf-results > ul > li:nth-child(3n + 3) { background: #544133; }
+.aid-shelf-results summary { cursor: pointer; }
+.rdu-rate-game .rdu-rate-count {
+  display: inline-block;
+  min-width: 1.3em;
+  margin-inline-start: .45em;
+  padding: .03em .3em;
+  border-radius: 1em;
+  background: #241636;
+  color: #fff;
+  text-align: center;
+}
 .player-aid label { display: block; margin: .4rem 0; }
 .player-aid label input { margin-left: .5rem; max-width: 8rem; }
 .player-aid .aid-counter, .player-aid .aid-time {

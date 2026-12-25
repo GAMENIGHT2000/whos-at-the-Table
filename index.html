@@ -87,7 +87,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 [data-seat-status="Maybe"] .rduSeatStatus{color:#ffdc9a}
 .v12quick button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
 .v11moods label:nth-child(4n+1) button{border-color:#c6a3ff}.v11moods label:nth-child(4n+2) button{border-color:#84d6c1}.v11moods label:nth-child(4n+3) button{border-color:#ffc088}.v11moods label:nth-child(4n) button{border-color:#f794b6}
-</style><link rel="stylesheet" href="./player-aid.css?v=score-sheet-duration-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
+</style><link rel="stylesheet" href="./player-aid.css?v=shelves-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
 <style>
 .scheduled-game-dialog{box-sizing:border-box;width:min(96vw,62rem);max-width:96vw;max-height:94dvh;overflow:auto;padding:clamp(1rem,3vw,1.6rem);border:1px solid #555166;border-radius:1rem;background:#1e1d28;color:#f8f6ff}
 .scheduled-game-dialog::backdrop{background:#0d0c16b8}
@@ -2773,7 +2773,7 @@ const v13awardCheck=v103awardCheck;v103awardCheck=async function(draw=false){awa
 v111steps.splice(0,v111steps.length,...[['Home & upcoming events','Open one of the first five upcoming events or select Show More. Choose Going, Maybe or Not Going. Only the President sees declines. Going or Maybe reveals the table.','home'],['Event details','Open a date to see attendees, games on the table, arrival times, event chat, and payments when enabled.','events'],['Mood & Who’s First?','Use the equal-sized controls above to update your feeling and next-event ETA or randomly choose the first player.','home'],['My Profile','Open My Profile from the main navigation to see your gaming activity, achievements and appearance settings.','profile'],['Game Library','Open More → Game Library. Browse artwork or compact lists and filter by mechanic, category or other criteria.','library'],['NFC game tags','Tap a game tag to open its details. Watch the tutorial or open AI rules on this device when available. The President can also send these to the game room and check the TV after the command is queued.','library'],['Log Game','Choose a game to open a numbered session. The host logs results for the table, and others can join by number.','log'],['My Gaming Activity','From More, select favorite, played, teaching and owned games; save all your selections together.','gaming'],['Achievements & rankings','Use the bottom bar to view earned badges and leaderboards.','achievements'],['More & notifications','Find members, messages, gallery uploads, Venmo, FAQs and support in More. Use the bell for notifications and the Discord logo to open Discord.','more']]);
 const V13_CHANGES=[
   ['Log a game together','Choose a title to open a four-digit session. The host can save results for everyone. Other players can join by number.'],
-  ['Private game feedback','After a game, open Notifications and choose Game Feedback. Answer now, come back later or skip it.'],
+  ['Rate games','After your play is approved, open Notifications and choose Rate Game. Answer now, come back later or skip it.'],
   ['Quick RSVP and arrival','Tap Going, Maybe or Not going to save immediately. Choose an arrival time separately.'],
   ['Event updates','Schedule events in quarter-hour increments, preview their end time, and use the event photo, theme and requested-item controls.'],
   ['Game Champions','Collect a badge for the first recorded win in each game.'],
@@ -5662,7 +5662,19 @@ const rduNotesBeforeFeedback=v11renderNotes;
 v11renderNotes=function(){
   rduNotesBeforeFeedback();
   const alerts=$('v11Notes'),recaps=v11node('section');
-  alerts.prepend(v11btn('Rate Plays',()=>rduOpenRatePlays(),true),recaps,v11btn('Game Feedback',rduOpenFeedback));
+  const rate=v11btn('Rate Game',()=>rduOpenRatePlays(),true);
+  rate.classList.add('rdu-rate-game');
+  alerts.prepend(rate,recaps);
+  if(w9role){
+    const epoch=w9epoch;
+    rduReadRatePlays().then(({items})=>{
+      if(epoch!==w9epoch||!rate.isConnected||!items.length)return;
+      const count=v11node('span',String(items.length),'rdu-rate-count');
+      count.setAttribute('aria-hidden','true');
+      rate.append(count);
+      rate.setAttribute('aria-label','Rate Game, '+items.length+' awaiting rating');
+    }).catch(()=>{});
+  }
   void rduRenderRecapAlert(recaps);
 };
 let rduRecapRead;
@@ -5689,14 +5701,24 @@ async function rduRenderRecapAlert(root){
   }catch(error){if(root.isConnected&&epoch===w9epoch)root.append(v11node('p','Game Night recap unavailable.'));}
 }
 let rduGameNightSurveyRead;
+function rduReadRatePlays(){
+  if(rduGameNightSurveyRead?.epoch!==w9epoch){
+    const request={epoch:w9epoch};
+    request.promise=w9api('gameNightFeedback',{operation:'survey'}).finally(()=>{
+      if(rduGameNightSurveyRead===request)rduGameNightSurveyRead=null;
+    });
+    rduGameNightSurveyRead=request;
+  }
+  return rduGameNightSurveyRead.promise;
+}
 async function rduOpenRatePlays(date){
   if(!w9role)return;
-  const root=rduSurveyDialog('Rate Plays'),dialog=root.closest('dialog');
+  const epoch=w9epoch;
+  const root=rduSurveyDialog('Rate Game'),dialog=root.closest('dialog');
   root.textContent='Loading plays…';
   try{
-    rduGameNightSurveyRead??=w9api('gameNightFeedback',{operation:'survey'}).finally(()=>{rduGameNightSurveyRead=null;});
-    const {items}=await rduGameNightSurveyRead;
-    if(!dialog.open||!root.isConnected)return;
+    const {items}=await rduReadRatePlays();
+    if(epoch!==w9epoch||!dialog.open||!root.isConnected)return;
     const games=date?items.filter(item=>item.date===date):items;
     root.replaceChildren();
     if(!games.length){
@@ -5722,7 +5744,7 @@ async function rduOpenRatePlays(date){
 }
 
 function rduOpenNextDaySurvey(games,onDone){
-  const root=rduSurveyDialog('Game Night Feedback'),dialog=root.closest('dialog');
+  const root=rduSurveyDialog('Rate Play'),dialog=root.closest('dialog');
   const status=v11node('p');
   status.setAttribute('role','status');
   const answers=games.slice(0,50).map(game=>({key:game.key,rating:'',again:'',favorite:false,skipped:false}));
@@ -5757,7 +5779,7 @@ function rduOpenNextDaySurvey(games,onDone){
     });
     card.append(controls,skip);
   }
-  const save=v11btn('Save feedback',async()=>{
+  const save=v11btn('Save rating',async()=>{
     const selected=answers.filter(x=>x.skipped||x.rating||x.again||x.favorite);
     if(!selected.length){status.textContent='Answer or skip a game first.';return;}
     const enabled=[...root.querySelectorAll('button:not(:disabled)')];
@@ -5779,7 +5801,7 @@ function rduOpenNextDaySurvey(games,onDone){
     finally{for(const button of enabled)button.disabled=false;}
   },true);
   root.append(status,save);
-  if(onDone)root.append(v11btn('Back to Rate Plays',()=>{dialog.close();void onDone();}));
+  if(onDone)root.append(v11btn('Back to Rate Game',()=>{dialog.close();void onDone();}));
 }
 
 onAuthStateChanged(auth,user => {
@@ -6145,11 +6167,24 @@ const rduRulebookAdmin=v11btn('Manage Rulebooks',() => {
 adminSections[4].prepend(rduRulebookAdmin);
 
 const rduPlayerAidRole = () => ['Member','Officer','Admin'].includes(w9role) && !!auth.currentUser;
+const rduPresidentShortcut = v11btn('', () => {
+  if (w9role === 'Admin' && auth.currentUser) w9show('admin');
+});
+v112iconPaths.President = '<path d="M3 7l4 4 5-6 5 6 4-4-2 11H5L3 7zm3 14h12"/>';
+v112navButton(rduPresidentShortcut, 'President', 'President', 'President Dashboard');
+v111utility.append(rduPresidentShortcut);
+function rduUpdatePresidentShortcut() {
+  const visible = w9role === 'Admin' && !!auth.currentUser;
+  rduPresidentShortcut.hidden = !visible;
+  v111utility.style.gridTemplateColumns = visible ? 'repeat(5,minmax(0,1fr))' : '';
+}
+rduUpdatePresidentShortcut();
 let rduPlayerAidDialog;
 const rduPlayerAidApproved = w9approved;
 w9approved = function(role) {
   const result = rduPlayerAidApproved(role);
   v111firstBtn.hidden = !rduPlayerAidRole();
+  rduUpdatePresidentShortcut();
   return result;
 };
 const rduPlayerAidReset = w9reset;
@@ -6158,7 +6193,9 @@ w9reset = function() {
   rduReviewPlayDialog?.close();
   rduPlayerAidDialog?.close();
   v111firstBtn.hidden = true;
-  return rduPlayerAidReset();
+  const result = rduPlayerAidReset();
+  rduUpdatePresidentShortcut();
+  return result;
 };
 v112navButton(v111firstBtn,'First','Player Aid');
 v111firstBtn.hidden = !rduPlayerAidRole();
@@ -6168,7 +6205,7 @@ v111firstBtn.onclick = async () => {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=score-sheet-duration-1');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=shelves-1');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
@@ -7003,7 +7040,7 @@ const beforeThemedNotes=v11renderNotes;
 v11renderNotes=function(...args){
  const result=beforeThemedNotes.apply(this,args);
  const host=$('v11Notes');
- if(host.firstElementChild?.textContent==='Rate Plays')host.firstElementChild.after(themedNoticeHost);
+ if(host.firstElementChild?.classList.contains('rdu-rate-game'))host.firstElementChild.after(themedNoticeHost);
  else host.prepend(themedNoticeHost);
  void themedController().then(view=>view.notifications(themedNoticeHost));
  return result;
