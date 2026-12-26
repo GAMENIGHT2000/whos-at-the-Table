@@ -1,6 +1,6 @@
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, teaching, shelfBadges, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, teaching, shelfBadges, markShelfPlayed, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -119,6 +119,8 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     const results = el('div');
     results.className = 'aid-shelf-results';
     const badgeTargets = [];
+    const markedPlayed = new Set();
+    const markingPlayed = new Set();
     let getBadges;
     let badgeRequest = 0;
     function paintBadges(entry, root) {
@@ -128,8 +130,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
       root.replaceChildren();
       for (const [visible,icon,label,style] of [
         [flags.canTeach,'🎓','Can teach','teach'],
-        [flags.favorite,'♥','Favorited','favorite'],
-        [flags.unplayed,'?','Not played','unplayed']
+        [flags.favorite,'♥','Favorited','favorite']
       ]) {
         if (!visible) continue;
         const badge = el('span',icon);
@@ -138,6 +139,40 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         badge.setAttribute('aria-label',label);
         badge.title = label;
         root.append(badge);
+      }
+      if (!flags.unplayed || markedPlayed.has(flags.gameID)) return;
+      const canMark = flags.gameID && markShelfPlayed;
+      const question = canMark ? button('?',async () => {
+        if (markingPlayed.has(flags.gameID)) return;
+        markingPlayed.add(flags.gameID);
+        question.disabled = true;
+        status.textContent = 'Marking ' + title + ' as played…';
+        try {
+          await markShelfPlayed(flags.gameID);
+          markedPlayed.add(flags.gameID);
+          if (!results.isConnected) return;
+          if (question === document.activeElement) {
+            root.parentElement.querySelector('.aid-shelf-game')?.focus({preventScroll:true});
+          }
+          for (const [entry,target] of badgeTargets) paintBadges(entry,target);
+          status.textContent = title + ' marked as played.';
+        } catch {
+          if (results.isConnected) status.textContent = 'Could not mark ' + title + ' as played. Try again.';
+        } finally {
+          markingPlayed.delete(flags.gameID);
+          question.disabled = false;
+        }
+      },root) : el('span','?');
+      question.className = 'aid-shelf-badge aid-shelf-badge-unplayed';
+      if (canMark) {
+        const label = 'Mark ' + title + ' as played';
+        question.setAttribute('aria-label',label);
+        question.title = label;
+      } else {
+        question.setAttribute('role','img');
+        question.setAttribute('aria-label','Not played');
+        question.title = 'Not played';
+        root.append(question);
       }
     }
     async function refreshBadges() {
@@ -272,7 +307,9 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
             const item = el('li');
             const isSelected = entry === selection?.entry;
             const label = title + (expansions.length ? ' +' + expansions.length : '');
-            let tileTitle = item;
+            const tileTop = el('div');
+            tileTop.className = 'aid-shelf-tile-top';
+            item.append(tileTop);
             if (openGame) {
               const gameButton = button(label, async () => {
                 const current = () => dialog.open && item.isConnected;
@@ -293,16 +330,15 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
                 } finally {
                   gameButton.disabled = false;
                 }
-              }, item);
+              }, tileTop);
               gameButton.className = 'aid-shelf-game';
-              tileTitle = gameButton;
             } else {
-              item.append(el('span',label));
+              tileTop.append(el('span',label));
             }
             if (shelfBadges) {
               const badges = el('span');
               badges.className = 'aid-shelf-badges';
-              tileTitle.append(badges);
+              tileTop.append(badges);
               badgeTargets.push([entry,badges]);
               paintBadges(entry,badges);
             }

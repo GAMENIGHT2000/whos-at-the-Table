@@ -78,9 +78,16 @@
 .aid-teaching-list small { display: block; color: #e3d7ef; }
 .aid-teaching-list button { flex: none; }
 .player-aid button.aid-mark-can-teach { background: #f4c76b; color: #271802; }
+.aid-shelf-tile-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
 .player-aid .aid-shelf-game {
   display: block;
-  width: 100%;
+  flex: 1 1 5rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -95,9 +102,9 @@
 .aid-shelf-results > ul > li:has(.aid-shelf-game) details { padding-bottom: .45rem; }
 .aid-shelf-badges {
   display: inline-flex;
+  align-items: center;
   gap: .25rem;
-  margin-inline-start: .4rem;
-  vertical-align: middle;
+  padding-block: .2rem;
 }
 .aid-shelf-badges:empty { display: none; }
 .aid-shelf-badge {
@@ -114,6 +121,16 @@
 }
 .aid-shelf-badge-favorite { color: #ff9ab7; }
 .aid-shelf-badge-unplayed { color: #ffda83; }
+.player-aid button.aid-shelf-badge-unplayed {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border-color: #9476b5;
+  background: #211830;
+  color: #ffda83;
+  font-weight: 800;
+}
 .player-aid .aid-shelf-search input {
   display: block;
   width: 100%;

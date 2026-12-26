@@ -87,7 +87,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 [data-seat-status="Maybe"] .rduSeatStatus{color:#ffdc9a}
 .v12quick button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
 .v11moods label:nth-child(4n+1) button{border-color:#c6a3ff}.v11moods label:nth-child(4n+2) button{border-color:#84d6c1}.v11moods label:nth-child(4n+3) button{border-color:#ffc088}.v11moods label:nth-child(4n) button{border-color:#f794b6}
-</style><link rel="stylesheet" href="./player-aid.css?v=shelf-badges-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
+</style><link rel="stylesheet" href="./player-aid.css?v=shelf-played-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
 <style>
 .scheduled-game-dialog{box-sizing:border-box;width:min(96vw,62rem);max-width:96vw;max-height:94dvh;overflow:auto;padding:clamp(1rem,3vw,1.6rem);border:1px solid #555166;border-radius:1rem;background:#1e1d28;color:#f8f6ff}
 .scheduled-game-dialog::backdrop{background:#0d0c16b8}
@@ -1274,7 +1274,7 @@ async function v14trackGame(route,game,seq,status){
     if(seq===v10seq)v14track.disabled=false;
   }
 }
-function rduTeachCountsAsPlayed(gameID){
+function rduRememberPlayed(gameID){
   const draft=v111drafts.get('played');
   if(!draft)return;
   draft.original.add(gameID);
@@ -1292,7 +1292,7 @@ function v14personal(section,game,history,owned,played){
       button.setAttribute('aria-pressed','true');
       if(flag==='canTeach'){
         playedButton?.setAttribute('aria-pressed','true');
-        rduTeachCountsAsPlayed(game.gameID);
+        rduRememberPlayed(game.gameID);
       }
       v112invalidate('savePersonalFlagsV112');
       $('pageNotice').textContent='✓ Saved';
@@ -6227,7 +6227,7 @@ async function rduOpenPlayerAid(initialShelf) {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=shelf-badges-1');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=shelf-played-1');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
@@ -6276,11 +6276,19 @@ async function rduOpenPlayerAid(initialShelf) {
           const ids=bggID ? byBGG.get(String(bggID)) || fallback : fallback;
           const canTeach=ids.some(id=>preferences.get(id)?.canTeach);
           return {
+            gameID:ids.length===1 ? ids[0] : null,
             canTeach,
             favorite:ids.some(id=>preferences.get(id)?.favorite),
             unplayed:knownPlayed && !canTeach && !ids.some(id=>played.has(id))
           };
         };
+      },
+      markShelfPlayed:async gameID=>{
+        if(!rduPlayerAidRole() || auth.currentUser?.uid!==uid) throw Error('Sign in again to mark a game as played.');
+        await w9api('flagV103',{gameID,flag:'played',value:true});
+        v112invalidate('savePersonalFlagsV112');
+        rduRememberPlayed(gameID);
+        v103awardCheck();
       },
       teaching:{
         load:async () => {
@@ -6299,7 +6307,7 @@ async function rduOpenPlayerAid(initialShelf) {
         save:async (id,value) => {
           if(!rduPlayerAidRole() || auth.currentUser?.uid!==uid) throw Error('Sign in again to save teaching status.');
           await w9api('saveFlagsV111',{flag:'canTeach',changes:[{id,value}]});
-          if(value)rduTeachCountsAsPlayed(id);
+          if(value)rduRememberPlayed(id);
           v112invalidate('savePersonalFlagsV112');
           const draft=v111drafts.get('teach');
           if(draft){
