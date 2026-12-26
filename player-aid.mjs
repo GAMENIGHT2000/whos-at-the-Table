@@ -1,6 +1,6 @@
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, teaching, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -78,9 +78,9 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     grid.className = 'aid-grid aid-tool-grid';
     content.append(grid);
     for (const [icon, label, open] of [
-      ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first], ['🧮', 'Score Sheets', scoreSheetStart],
+      ['▦', 'Games', shelves], ['🧮', 'Score Sheets', scoreSheetStart],
+      ['🎲', 'Log a Play', log], ['🏁', 'Who’s First?', first],
       ['➕', 'Tracker', tracker], ['✋', 'I Passed!', passed], ['⏱', 'Turn Timer', timer],
-      ['▦', 'Games', shelves],
       ['🔊', 'Soundboard', () => { screen('Soundboard'); void soundboard.show(); }]
     ]) {
       const tile = button(label, () => {
@@ -99,7 +99,10 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     mute.setAttribute('aria-pressed', String(!read('muted', false)));
   }
   async function shelves(restore) {
-    screen('Games');
+    screen('Games', false);
+    const lessons = el('section');
+    lessons.hidden = true;
+    const browse = el('div');
     const searchLabel = el('label', 'Search games');
     searchLabel.className = 'aid-shelf-search';
     const search = el('input');
@@ -115,12 +118,105 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     grid.setAttribute('aria-label', 'Shelves');
     const results = el('div');
     results.className = 'aid-shelf-results';
-    content.append(searchLabel, matches, el('p', 'Shelves'), grid, results);
+    browse.append(searchLabel, matches, el('p', 'Shelves'), grid, results);
+    content.append(browse, lessons);
+    if (teaching) {
+      let selectedMode = '';
+      let loading;
+      let catalog;
+      const pending = new Set();
+      const tabs = new Map();
+      const filter = el('input');
+      filter.type = 'search';
+      filter.placeholder = 'Filter by game title';
+      filter.setAttribute('aria-label', 'Filter by game title');
+      const list = el('ul');
+      list.className = 'aid-teaching-list';
+      const listHeading = el('h3');
+      lessons.append(listHeading, filter, list);
+      function renderLessons() {
+        if (!catalog || !selectedMode) return;
+        const canTeach = selectedMode === 'teach';
+        const query = filter.value.trim().toLowerCase();
+        const games = catalog.filter(game => game.canTeach === canTeach && game.name.toLowerCase().includes(query));
+        games.sort((a,b) => {
+          const rank = game => game.rank > 0 ? game.rank : Infinity;
+          return (canTeach ? 0 : rank(a)-rank(b)) || a.name.localeCompare(b.name);
+        });
+        list.replaceChildren();
+        if (!games.length) list.append(el('li',query ? 'No games match that filter.' : 'No games in this list.'));
+        for (const game of games) {
+          const row = el('li');
+          const label = canTeach ? 'Can’t Teach' : 'Can Teach';
+          const name = el('span',game.name);
+          if (!canTeach && game.rank > 0) name.append(el('small','BGG #' + game.rank));
+          row.append(name);
+          const toggle = button(label,async () => {
+            if (pending.has(game.id)) return;
+            pending.add(game.id);
+            toggle.disabled = true;
+            status.textContent = 'Saving…';
+            try {
+              await teaching.save(game.id,!canTeach);
+              game.canTeach = !canTeach;
+              if (!lessons.isConnected) return;
+              const restoreFocus = row.contains(document.activeElement);
+              renderLessons();
+              if (restoreFocus) filter.focus();
+              status.textContent = game.name + (canTeach ? ' moved to Learn.' : ' moved to Can Teach.');
+            } catch {
+              if (lessons.isConnected) status.textContent = 'Could not save ' + game.name + '. Try again.';
+            } finally {
+              pending.delete(game.id);
+              for (const control of list.querySelectorAll('button')) {
+                if (control.dataset.gameId === game.id) control.disabled = false;
+              }
+            }
+          },row);
+          toggle.dataset.gameId = game.id;
+          toggle.disabled = pending.has(game.id);
+          toggle.setAttribute('aria-label',label + ' ' + game.name);
+          if (!canTeach) toggle.className = 'aid-mark-can-teach';
+          list.append(row);
+        }
+      }
+      filter.oninput = renderLessons;
+      async function switchMode(mode) {
+        selectedMode = selectedMode === mode ? '' : mode;
+        for (const [key,tab] of tabs) tab.setAttribute('aria-pressed',String(key === selectedMode));
+        browse.hidden = Boolean(selectedMode);
+        lessons.hidden = !selectedMode;
+        status.textContent = '';
+        if (!selectedMode) return;
+        listHeading.textContent = selectedMode === 'teach' ? 'Can Teach' : 'Learn';
+        if (catalog) {
+          renderLessons();
+          return;
+        }
+        status.textContent = 'Loading games…';
+        try {
+          loading ??= teaching.load().finally(() => { loading = null; });
+          catalog = await loading;
+          if (!lessons.isConnected || !selectedMode) return;
+          status.textContent = '';
+          renderLessons();
+        } catch {
+          if (lessons.isConnected && selectedMode) status.textContent = 'Could not load games. Reopen the list to retry.';
+        }
+      }
+      for (const [key,label] of [['teach','Can Teach'],['learn','Learn']]) {
+        const close = controls.lastElementChild;
+        const tab = button(label,() => void switchMode(key),controls);
+        close.before(tab);
+        tab.setAttribute('aria-pressed','false');
+        tabs.set(key,tab);
+      }
+    }
     status.textContent = 'Loading shelves…';
     try {
       const {shelves: catalog} = await import('./game-shelves.mjs?v=2');
       if (!grid.isConnected) return;
-      status.textContent = '';
+      if (!browse.hidden) status.textContent = '';
       const tiles = new Map();
       function showShelf(number, selection) {
         for (const [shelf, tile] of tiles) tile.setAttribute('aria-pressed', String(shelf === number));
@@ -230,7 +326,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
       });
       if (restore) showShelf(restore.number, restore);
     } catch {
-      if (grid.isConnected) status.textContent = 'Could not load shelves. Reopen Games to try again.';
+      if (grid.isConnected && !browse.hidden) status.textContent = 'Could not load shelves. Reopen Games to try again.';
     }
   }
   async function pick(next, initial = [], showHome=true) {

@@ -87,7 +87,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 [data-seat-status="Maybe"] .rduSeatStatus{color:#ffdc9a}
 .v12quick button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
 .v11moods label:nth-child(4n+1) button{border-color:#c6a3ff}.v11moods label:nth-child(4n+2) button{border-color:#84d6c1}.v11moods label:nth-child(4n+3) button{border-color:#ffc088}.v11moods label:nth-child(4n) button{border-color:#f794b6}
-</style><link rel="stylesheet" href="./player-aid.css?v=shelves-3"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
+</style><link rel="stylesheet" href="./player-aid.css?v=teaching-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
 <style>
 .scheduled-game-dialog{box-sizing:border-box;width:min(96vw,62rem);max-width:96vw;max-height:94dvh;overflow:auto;padding:clamp(1rem,3vw,1.6rem);border:1px solid #555166;border-radius:1rem;background:#1e1d28;color:#f8f6ff}
 .scheduled-game-dialog::backdrop{background:#0d0c16b8}
@@ -6214,7 +6214,7 @@ async function rduOpenPlayerAid(initialShelf) {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=shelves-4');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=teaching-1');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
@@ -6228,6 +6228,33 @@ async function rduOpenPlayerAid(initialShelf) {
       },
       first:() => { v111first.open = true; v111first.hidden = false; v111first.scrollIntoView({block:'nearest'}); },
       games:v11library,
+      teaching:{
+        load:async () => {
+          const [{games:library},{games:personal},metadata,resources,rankings] = await Promise.all([
+            w9api('listGroupLibrary'),w9api('listGames'),v12metadata(),
+            v104getResources().catch(()=>({})),w9api('teachingRanksV111').catch(()=>({}))
+          ]);
+          const chosen = new Set(personal.filter(game=>game.canTeach).map(game=>game.gameID));
+          const catalog = new Map([...personal,...library].map(game=>[game.gameID,game]));
+          return [...catalog.values()].filter(game=>!game.isExpansion).map(game=>({
+            id:game.gameID, name:game.name, canTeach:chosen.has(game.gameID),
+            rank:Number(rankings.ranks?.[game.bggID] ??
+              (metadata[game.gameID]?.bggRank || game.bggRank || resources[game.bggID]?.bggRank || 0))
+          }));
+        },
+        save:async (id,value) => {
+          if(!rduPlayerAidRole() || auth.currentUser?.uid!==uid) throw Error('Sign in again to save teaching status.');
+          await w9api('saveFlagsV111',{flag:'canTeach',changes:[{id,value}]});
+          v112invalidate('savePersonalFlagsV112');
+          const draft=v111drafts.get('teach');
+          if(draft){
+            if(value)draft.original.add(id);
+            else draft.original.delete(id);
+            if(draft.changes.get(id)===value)draft.changes.delete(id);
+          }
+          v103awardCheck();
+        }
+      },
       openGame:async ({title,bggID,shelf}) => {
         let game = bggID ? {bggID} : null;
         if (!game) {

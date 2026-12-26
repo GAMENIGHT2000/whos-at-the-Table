@@ -63,6 +63,21 @@
 .aid-shelf-results > ul > li:nth-child(3n + 2) { background: #314355; }
 .aid-shelf-results > ul > li:nth-child(3n + 3) { background: #544133; }
 .aid-shelf-results summary { cursor: pointer; }
+.aid-teaching-list {
+  list-style: none;
+  padding: 0;
+}
+.aid-teaching-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-block: .25rem;
+  border-bottom: 1px solid #644b7b;
+}
+.aid-teaching-list small { display: block; color: #e3d7ef; }
+.aid-teaching-list button { flex: none; }
+.player-aid button.aid-mark-can-teach { background: #f4c76b; color: #271802; }
 .player-aid .aid-shelf-game {
   display: block;
   width: 100%;
