@@ -1,6 +1,6 @@
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, openGame, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -98,7 +98,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, saveR
     });
     mute.setAttribute('aria-pressed', String(!read('muted', false)));
   }
-  async function shelves() {
+  async function shelves(restore) {
     screen('Games');
     const searchLabel = el('label', 'Search games');
     searchLabel.className = 'aid-shelf-search';
@@ -147,7 +147,8 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, saveR
                 gameButton.disabled = true;
                 status.textContent = 'Opening ' + title + '…';
                 try {
-                  const route = await openGame({title,bggID});
+                  const shelf = {number, rowLabel, entry, expansion:isSelected ? selection.expansion : undefined};
+                  const route = await openGame({title,bggID,shelf});
                   if (!current()) return;
                   if (!route) {
                     status.textContent = 'No game page is linked to ' + title + ' yet.';
@@ -227,6 +228,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, saveR
           result.append(el('small', 'Shelf ' + hit.number + ' · ' + hit.rowLabel + ' · Box ' + hit.spot));
         }
       });
+      if (restore) showShelf(restore.number, restore);
     } catch {
       if (grid.isConnected) status.textContent = 'Could not load shelves. Reopen Games to try again.';
     }
@@ -713,6 +715,7 @@ const list = el('ul');
     dialog.close();
     playerSelection.apply(players);
   }, playerSelection.initial);
+  else if (initialShelf) void shelves(initialShelf);
   else home();
   dialog.showModal();
   return dialog;

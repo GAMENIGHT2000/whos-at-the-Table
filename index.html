@@ -518,8 +518,11 @@ function v14gameURL(game){
   else if(game?.gameID)url.searchParams.set('gameId',game.gameID);
   return url;
 }
-function v14selectGame(game){
+let v14returnToShelf;
+function v14selectGame(game,returnToShelf){
   const route=/^\d{1,10}$/.test(String(game.bggID||''))?{bggID:String(game.bggID)}:{gameID:String(game.gameID)};
+  v14returnToShelf=returnToShelf;
+  v14back.textContent=returnToShelf?'Back to Shelf':'Back to Game Library';
   if(w9role&&w9page!=='library')w9show('library');
   const url=v14gameURL(route);
   if(url.href!==location.href)history.pushState(null,'',url);
@@ -529,9 +532,16 @@ v14back.onclick=()=>{
   v10seq++;
   v10panel.hidden=true;
   history.replaceState(null,'',v14gameURL(null));
+  if(v14restoreShelf())return;
   if(w9role){w9show('library');$('librarySearch').focus();}
   else $('topLogin').focus();
 };
+function v14restoreShelf(){
+  const restore=v14returnToShelf;
+  v14returnToShelf=undefined;
+  v14back.textContent='Back to Game Library';
+  return Boolean(restore?.());
+}
 const v10detail=w9button('View game details',()=>{
   const game=libraryGames.find(item=>item.gameID===$('librarySelect').value);
   if(game)v14selectGame(game);
@@ -551,6 +561,7 @@ window.addEventListener('popstate',()=>{
   }else if(!v10panel.hidden){
     v10seq++;
     v10panel.hidden=true;
+    v14restoreShelf();
   }
 });
 
@@ -3012,7 +3023,11 @@ if(hasPlayer){add('Member',member);add('Guest name (if no member)',guest);add('S
 
 const v14baseShow=w9show;
 w9show=function(page){
-  if(w9role&&!v10panel.hidden&&page!=='library'&&v14gameLink())history.replaceState(null,'',v14gameURL(null));
+  if(w9role&&!v10panel.hidden&&page!=='library'&&v14gameLink()){
+    history.replaceState(null,'',v14gameURL(null));
+    v14returnToShelf=undefined;
+    v14back.textContent='Back to Game Library';
+  }
   return v14baseShow(page);
 };
 
@@ -6185,6 +6200,8 @@ w9reset = function() {
   rduLogPlayersDialog?.close();
   rduReviewPlayDialog?.close();
   rduPlayerAidDialog?.close();
+  v14returnToShelf=undefined;
+  v14back.textContent='Back to Game Library';
   v111firstBtn.hidden = true;
   return rduPlayerAidReset();
 };
@@ -6192,14 +6209,16 @@ v112navButton(v111firstBtn,'First','Player Aid');
 v111firstBtn.hidden = !rduPlayerAidRole();
 v111firstBtn.removeAttribute('aria-expanded');
 v111firstBtn.setAttribute('aria-haspopup', 'dialog');
-v111firstBtn.onclick = async () => {
+v111firstBtn.onclick = () => rduOpenPlayerAid();
+async function rduOpenPlayerAid(initialShelf) {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=shelves-3');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=shelves-4');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
+      initialShelf,
       soundboardEditor:w9role==='Admin',
       roster:async () => {
         const {players} = await w9api('playersV101');
@@ -6209,7 +6228,7 @@ v111firstBtn.onclick = async () => {
       },
       first:() => { v111first.open = true; v111first.hidden = false; v111first.scrollIntoView({block:'nearest'}); },
       games:v11library,
-      openGame:async ({title,bggID}) => {
+      openGame:async ({title,bggID,shelf}) => {
         let game = bggID ? {bggID} : null;
         if (!game) {
           const key = value => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]/g,'');
@@ -6218,7 +6237,13 @@ v111firstBtn.onclick = async () => {
         }
         if (!game) return null;
         return () => {
-          if (rduPlayerAidRole() && auth.currentUser?.uid === uid) v14selectGame(game);
+          if (rduPlayerAidRole() && auth.currentUser?.uid === uid) {
+            v14selectGame(game,()=>{
+              if (!rduPlayerAidRole() || auth.currentUser?.uid !== uid) return false;
+              void rduOpenPlayerAid(shelf);
+              return true;
+            });
+          }
         };
       },
       savedMessage:'Submitted for President approval.',
