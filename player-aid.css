@@ -93,6 +93,27 @@
 }
 .aid-shelf-results > ul > li:has(.aid-shelf-game) { padding-block: 0; }
 .aid-shelf-results > ul > li:has(.aid-shelf-game) details { padding-bottom: .45rem; }
+.aid-shelf-badges {
+  display: inline-flex;
+  gap: .25rem;
+  margin-inline-start: .4rem;
+  vertical-align: middle;
+}
+.aid-shelf-badges:empty { display: none; }
+.aid-shelf-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding-inline: .15rem;
+  border-radius: .3rem;
+  background: #211830;
+  color: #fff;
+  font-size: .86rem;
+  font-weight: 800;
+}
+.aid-shelf-badge-favorite { color: #ff9ab7; }
+.aid-shelf-badge-unplayed { color: #ffda83; }
 .player-aid .aid-shelf-search input {
   display: block;
   width: 100%;
@@ -107,7 +128,7 @@
 }
 .player-aid .aid-shelf-matches button { margin: 0; text-align: left; }
 .aid-shelf-matches small { display: block; color: #e3d7ef; }
-.aid-shelf-results > ul > .aid-shelf-selected {
+.aid-shelf-results > ul > li.aid-shelf-selected {
   background: linear-gradient(145deg,#ffe6a0,#f2bd4c 70%,#e5a62a);
   color: #271802;
   border-left-color: #a2640d;

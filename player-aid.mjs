@@ -1,6 +1,6 @@
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, teaching, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, teaching, shelfBadges, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -118,8 +118,41 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     grid.setAttribute('aria-label', 'Shelves');
     const results = el('div');
     results.className = 'aid-shelf-results';
+    const badgeTargets = [];
+    let getBadges;
+    let badgeRequest = 0;
+    function paintBadges(entry, root) {
+      if (!getBadges) return;
+      const [title,,bggID] = entry;
+      const flags = getBadges(title,bggID);
+      root.replaceChildren();
+      for (const [visible,icon,label,style] of [
+        [flags.canTeach,'🎓','Can teach','teach'],
+        [flags.favorite,'♥','Favorited','favorite'],
+        [flags.unplayed,'?','Not played','unplayed']
+      ]) {
+        if (!visible) continue;
+        const badge = el('span',icon);
+        badge.className = 'aid-shelf-badge aid-shelf-badge-' + style;
+        badge.setAttribute('role','img');
+        badge.setAttribute('aria-label',label);
+        badge.title = label;
+        root.append(badge);
+      }
+    }
+    async function refreshBadges() {
+      if (!shelfBadges) return;
+      const request = ++badgeRequest;
+      try {
+        const badges = await shelfBadges();
+        if (request !== badgeRequest || !results.isConnected) return;
+        getBadges = badges;
+        for (const [entry,root] of badgeTargets) paintBadges(entry,root);
+      } catch {}
+    }
     browse.append(searchLabel, matches, el('p', 'Shelves'), grid, results);
     content.append(browse, lessons);
+    void refreshBadges();
     if (teaching) {
       let selectedMode = '';
       let loading;
@@ -158,6 +191,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
             status.textContent = 'Saving…';
             try {
               await teaching.save(game.id,!canTeach);
+              void refreshBadges();
               game.canTeach = !canTeach;
               if (!lessons.isConnected) return;
               const restoreFocus = row.contains(document.activeElement);
@@ -222,6 +256,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         for (const [shelf, tile] of tiles) tile.setAttribute('aria-pressed', String(shelf === number));
         matches.replaceChildren();
         status.textContent = '';
+        badgeTargets.length = 0;
         results.replaceChildren(el('h3', 'Shelf ' + number));
         const rows = catalog[number] ?? [];
         if (!rows.length) {
@@ -237,6 +272,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
             const item = el('li');
             const isSelected = entry === selection?.entry;
             const label = title + (expansions.length ? ' +' + expansions.length : '');
+            let tileTitle = item;
             if (openGame) {
               const gameButton = button(label, async () => {
                 const current = () => dialog.open && item.isConnected;
@@ -259,8 +295,16 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
                 }
               }, item);
               gameButton.className = 'aid-shelf-game';
+              tileTitle = gameButton;
             } else {
               item.append(el('span',label));
+            }
+            if (shelfBadges) {
+              const badges = el('span');
+              badges.className = 'aid-shelf-badges';
+              tileTitle.append(badges);
+              badgeTargets.push([entry,badges]);
+              paintBadges(entry,badges);
             }
             if (expansions.length) {
               const details = el('details');

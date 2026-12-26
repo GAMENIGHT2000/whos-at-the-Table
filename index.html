@@ -87,7 +87,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 [data-seat-status="Maybe"] .rduSeatStatus{color:#ffdc9a}
 .v12quick button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
 .v11moods label:nth-child(4n+1) button{border-color:#c6a3ff}.v11moods label:nth-child(4n+2) button{border-color:#84d6c1}.v11moods label:nth-child(4n+3) button{border-color:#ffc088}.v11moods label:nth-child(4n) button{border-color:#f794b6}
-</style><link rel="stylesheet" href="./player-aid.css?v=teaching-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
+</style><link rel="stylesheet" href="./player-aid.css?v=shelf-badges-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
 <style>
 .scheduled-game-dialog{box-sizing:border-box;width:min(96vw,62rem);max-width:96vw;max-height:94dvh;overflow:auto;padding:clamp(1rem,3vw,1.6rem);border:1px solid #555166;border-radius:1rem;background:#1e1d28;color:#f8f6ff}
 .scheduled-game-dialog::backdrop{background:#0d0c16b8}
@@ -6214,7 +6214,7 @@ async function rduOpenPlayerAid(initialShelf) {
   const uid = auth.currentUser?.uid;
   if (!rduPlayerAidRole() || rduPlayerAidDialog?.open) return;
   try {
-    const {openPlayerAid} = await import('./player-aid.mjs?v=teaching-1');
+    const {openPlayerAid} = await import('./player-aid.mjs?v=shelf-badges-1');
     if (!rduPlayerAidRole() || auth.currentUser.uid !== uid || rduPlayerAidDialog?.open) return;
     rduPlayerAidDialog = openPlayerAid({
       owner:uid,
@@ -6228,6 +6228,46 @@ async function rduOpenPlayerAid(initialShelf) {
       },
       first:() => { v111first.open = true; v111first.hidden = false; v111first.scrollIntoView({block:'nearest'}); },
       games:v11library,
+      shelfBadges:async () => {
+        const [{games:library},{games:personal},activity] = await Promise.all([
+          w9api('listGroupLibrary').catch(()=>({games:[]})),
+          w9api('listGames').catch(()=>({games:[]})),
+          w9api('activity').catch(()=>null)
+        ]);
+        const playedGames=activity?.stats?.played;
+        const history=activity?.stats?.history || [];
+        const knownPlayed=Array.isArray(playedGames);
+        const played=new Set([...(playedGames || []),...history].map(game=>game.gameID).filter(Boolean));
+        const preferences=new Map(personal.map(game=>[game.gameID,game]));
+        const catalog=new Map();
+        for(const game of [...history,...(playedGames || []),...personal,...library]){
+          if(!game.gameID || !game.name)continue;
+          const previous=catalog.get(game.gameID);
+          catalog.set(game.gameID,{name:game.name,bggID:game.bggID || previous?.bggID});
+        }
+        const byBGG=new Map(),byName=new Map();
+        const key=value=>value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]/g,'');
+        for(const [id,game] of catalog){
+          const title=key(game.name);
+          if(!byName.has(title))byName.set(title,[]);
+          byName.get(title).push(id);
+          if(game.bggID){
+            const bgg=String(game.bggID);
+            if(!byBGG.has(bgg))byBGG.set(bgg,[]);
+            byBGG.get(bgg).push(id);
+          }
+        }
+        return (title,bggID)=>{
+          const named=byName.get(key(title)) || [];
+          const fallback=named.length===1 && (!bggID || !catalog.get(named[0]).bggID) ? named : [];
+          const ids=bggID ? byBGG.get(String(bggID)) || fallback : fallback;
+          return {
+            canTeach:ids.some(id=>preferences.get(id)?.canTeach),
+            favorite:ids.some(id=>preferences.get(id)?.favorite),
+            unplayed:knownPlayed && !ids.some(id=>played.has(id))
+          };
+        };
+      },
       teaching:{
         load:async () => {
           const [{games:library},{games:personal},metadata,resources,rankings] = await Promise.all([
