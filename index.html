@@ -1274,18 +1274,31 @@ async function v14trackGame(route,game,seq,status){
     if(seq===v10seq)v14track.disabled=false;
   }
 }
+function rduTeachCountsAsPlayed(gameID){
+  const draft=v111drafts.get('played');
+  if(!draft)return;
+  draft.original.add(gameID);
+  draft.changes.delete(gameID);
+}
 function v14personal(section,game,history,owned,played){
   const plays=history.filter(play=>play.gameID===game.gameID);
   const latest=plays.reduce((last,play)=>!last||new Date(play.date)>new Date(last.date)?play:last,null);
   const flags=[['♥ Add to Favorites','favorite',owned?.favorite],["✓ I've Played This",'played',played],['I Can Teach This','canTeach',owned?.canTeach]];
+  let playedButton;
   section.append(v14facts([['Logged plays',plays.length],['Wins',plays.filter(play=>play.win).length],['Losses',plays.filter(play=>play.loss).length],['Last played',latest?.date?new Date(latest.date).toLocaleDateString():''],['Latest score',latest?.score]],'v14facts'));
   for(const [label,flag,active] of flags){
     const button=w9button(label,()=>w9run(async()=>{
       await w9api('flagV103',{gameID:game.gameID,flag,value:true});
       button.setAttribute('aria-pressed','true');
+      if(flag==='canTeach'){
+        playedButton?.setAttribute('aria-pressed','true');
+        rduTeachCountsAsPlayed(game.gameID);
+      }
+      v112invalidate('savePersonalFlagsV112');
       $('pageNotice').textContent='✓ Saved';
       v103awardCheck();
     }));
+    if(flag==='played')playedButton=button;
     button.setAttribute('aria-pressed',String(!!active));
     section.append(button);
   }
@@ -6261,10 +6274,11 @@ async function rduOpenPlayerAid(initialShelf) {
           const named=byName.get(key(title)) || [];
           const fallback=named.length===1 && (!bggID || !catalog.get(named[0]).bggID) ? named : [];
           const ids=bggID ? byBGG.get(String(bggID)) || fallback : fallback;
+          const canTeach=ids.some(id=>preferences.get(id)?.canTeach);
           return {
-            canTeach:ids.some(id=>preferences.get(id)?.canTeach),
+            canTeach,
             favorite:ids.some(id=>preferences.get(id)?.favorite),
-            unplayed:knownPlayed && !ids.some(id=>played.has(id))
+            unplayed:knownPlayed && !canTeach && !ids.some(id=>played.has(id))
           };
         };
       },
@@ -6285,6 +6299,7 @@ async function rduOpenPlayerAid(initialShelf) {
         save:async (id,value) => {
           if(!rduPlayerAidRole() || auth.currentUser?.uid!==uid) throw Error('Sign in again to save teaching status.');
           await w9api('saveFlagsV111',{flag:'canTeach',changes:[{id,value}]});
+          if(value)rduTeachCountsAsPlayed(id);
           v112invalidate('savePersonalFlagsV112');
           const draft=v111drafts.get('teach');
           if(draft){
