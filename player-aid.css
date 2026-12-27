@@ -136,18 +136,30 @@
   width: 100%;
   max-width: 26rem;
   margin: .25rem 0 0;
+  background: #171321;
+  color: #fff;
+  border-color: #c2b1df;
 }
+.player-aid .aid-shelf-search input::placeholder { color: #c9c0d7; opacity: 1; }
 .aid-shelf-matches:not(:empty) {
   display: grid;
   gap: .25rem;
   max-width: 26rem;
   margin: .4rem 0;
 }
-.player-aid .aid-shelf-matches button { margin: 0; text-align: left; }
-.aid-shelf-matches small { display: block; color: #e3d7ef; }
+.player-aid .aid-shelf-matches button {
+  margin: 0;
+  text-align: left;
+  color: #201627;
+  background: #f8f3ff;
+  border-color: #c6b3e0;
+  font-weight: 750;
+}
+.player-aid .aid-shelf-matches button:hover { background: #fff0c5; }
+.aid-shelf-matches small { display: block; color: #493b57; font-weight: 600; }
 .aid-shelf-results > ul > li.aid-shelf-selected,.aid-shelf-pin {
-  background: linear-gradient(145deg,#ffe6a0,#f2bd4c 70%,#e5a62a);
-  color: #271802;
+  background: #ffd373;
+  color: #241400;
   border-left-color: #a2640d;
   font-weight: 650;
 }
@@ -158,7 +170,11 @@
   border-radius: .35rem;
 }
 .aid-shelf-pin[hidden]{display:none}
-.aid-shelf-pin small { margin-inline-end: .5rem; }
+.aid-shelf-pin small { margin-inline-end: .5rem; color: #382205; }
+.player-aid .aid-shelf-pin .aid-shelf-game,
+.player-aid .aid-shelf-selected .aid-shelf-game { color: #241400; }
+.player-aid .aid-shelf-pin :focus-visible,
+.player-aid .aid-shelf-selected :focus-visible { outline-color: #342048; }
 .rdu-rate-game .rdu-rate-count {
   display: inline-block;
   min-width: 1.3em;

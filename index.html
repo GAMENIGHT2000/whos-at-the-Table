@@ -87,7 +87,7 @@ textarea{width:100%;background:#111b16;color:#fff;border:1px solid #68786a;paddi
 [data-seat-status="Maybe"] .rduSeatStatus{color:#ffdc9a}
 .v12quick button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
 .v11moods label:nth-child(4n+1) button{border-color:#c6a3ff}.v11moods label:nth-child(4n+2) button{border-color:#84d6c1}.v11moods label:nth-child(4n+3) button{border-color:#ffc088}.v11moods label:nth-child(4n) button{border-color:#f794b6}
-</style><link rel="stylesheet" href="./player-aid.css?v=shelf-history-1"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
+</style><link rel="stylesheet" href="./player-aid.css?v=shelf-history-contrast-2"><style>.bgg-attribution{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff;vertical-align:middle}.bgg-attribution img{display:block;width:136px;height:40px;object-fit:contain}.bgg-attribution-footer{margin:20px 0 12px;text-align:center}</style>
 <style>
 .scheduled-game-dialog{box-sizing:border-box;width:min(96vw,62rem);max-width:96vw;max-height:94dvh;overflow:auto;padding:clamp(1rem,3vw,1.6rem);border:1px solid #555166;border-radius:1rem;background:#1e1d28;color:#f8f6ff}
 .scheduled-game-dialog::backdrop{background:#0d0c16b8}
@@ -4685,7 +4685,8 @@ async function rduOpenSharedGameHistory(game){
         const play=v11node('article',undefined,'record');
         const mode={'Everybody Won':'Cooperative win','Everybody Lost':'Cooperative loss'}[row.mode]||row.mode;
         play.append(v11node('h3',row.date),v11node('p',[mode,row.players+' '+(row.players===1?'player':'players')].join(' · ')),
-          v11btn('View Scores & Results',()=>rduOpenProfilePlay({...row,name:game.name},true)));
+          rduGameHistoryScores(row.scores),
+          v11btn('View Full Results',()=>rduOpenProfilePlay({...row,name:game.name},true)));
         list.append(play);
       }
       offset+=rows.length;
@@ -4698,6 +4699,16 @@ async function rduOpenSharedGameHistory(game){
     }
   }
   await load();
+}
+function rduGameHistoryScores(players){
+  if(!players?.length)return v11node('p','No player scores were recorded.');
+  const scores=v11node('dl',undefined,'rdu-inline-play-scores');
+  scores.setAttribute('aria-label','Player scores');
+  for(const player of players){
+    scores.append(v11node('dt',player.name+(player.you?' (you)':'')),
+      v11node('dd',player.score==null?'No score':String(player.score)));
+  }
+  return scores;
 }
 async function rduOpenProfilePlay(row,sharedHistory=false){
   const epoch=w9epoch;
@@ -5034,6 +5045,9 @@ button.rduTaught[aria-pressed=true]{background:#ffcf57;color:#201419;border-colo
 .rdu-profile-play-table table{width:100%;border-collapse:collapse}
 .rdu-profile-play-table caption{text-align:left;font-weight:700;margin-bottom:.35rem}
 .rdu-profile-play-table th,.rdu-profile-play-table td{padding:.4rem;text-align:left;border-bottom:1px solid #65577d}
+.rdu-inline-play-scores{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .85rem;margin:.5rem 0;padding:.5rem 0;border-block:1px solid #65577d}
+.rdu-inline-play-scores dt{overflow-wrap:anywhere}
+.rdu-inline-play-scores dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .rdu143StreakBadge{display:inline-block;margin:.25rem}
 .rduScoreArt{width:22px;height:22px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-inline-end:.35rem}
 .rduEventDecoration{float:right;margin:.15rem .25rem .2rem .55rem;font-size:1.45rem;line-height:1;pointer-events:none}
