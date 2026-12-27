@@ -238,7 +238,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         const games = catalog.filter(game => game.canTeach === canTeach && game.name.toLowerCase().includes(query));
         games.sort((a,b) => {
           const rank = game => game.rank > 0 ? game.rank : Infinity;
-          return (canTeach ? 0 : (!rankOnly ? Number(b.starred)-Number(a.starred) : 0) || rank(a)-rank(b)) || a.name.localeCompare(b.name);
+          return (canTeach ? 0 : (Number(Boolean(b.starred))-Number(Boolean(a.starred))) || rank(a)-rank(b)) || a.name.localeCompare(b.name);
         });
         list.replaceChildren();
         if (!games.length) list.append(el('li',query ? 'No games match that filter.' : 'No games in this list.'));
@@ -325,7 +325,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         lessons.hidden = !selectedMode;
         status.textContent = '';
         if (!selectedMode) return;
-        listHeading.textContent = selectedMode === 'teach' ? 'Can Teach' : ranked ? 'Ranked Games to Learn' : 'Learn';
+        listHeading.textContent = selectedMode === 'teach' ? 'Can Teach' : ranked ? 'Games to Learn' : 'Learn';
         if (catalog) {
           renderLessons();
           return;

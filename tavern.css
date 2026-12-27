@@ -140,7 +140,6 @@ body.rduTavern .player-aid.aid-sheet-full {color:#2b1a10;background:#fff3d7}
   box-shadow:inset 0 0 0 2px #392011,0 3px 8px #180a067d;
   font:700 clamp(.66rem,2.6vw,.95rem)/1.14 var(--tavern-title);
 }
-.rduTavern .tavern-upcoming,
 body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) {
   border:1px solid #cf9a50;color:var(--tavern-ink);
   background:radial-gradient(ellipse at 48% 15%,#fff0cf,#f2d8a2 65%,#e1bc78);
@@ -154,9 +153,9 @@ body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) {pa
 .rduTavern #v11HomeEvent :is(.v12featured,.eventCard.featured) .tavern-going {
   background:#315f33!important;color:#fff8e9!important;border-color:#1d4224;
 }
-.rduTavern .tavern-upcoming{margin:.65rem 0 .85rem;padding:.65rem .7rem}
+.rduTavern .tavern-upcoming{min-width:0;margin:.65rem 0 .85rem;padding:0;border:0;background:transparent;box-shadow:none}
 .rduTavern .tavern-upcoming h2{font-size:clamp(1.25rem,4.8vw,1.8rem);margin:0 0 .4rem}
-.rduTavern .tavern-upcoming .v12carousel{display:grid;max-height:350px;overflow:auto;gap:.45rem;padding:.1rem;overscroll-behavior:contain}
+.rduTavern .tavern-upcoming .v12carousel{display:flex;overflow-x:auto;overflow-y:hidden;gap:.55rem;padding:.3rem;overscroll-behavior-x:contain}
 body.rduTavern.rduLounge .tavern-upcoming .v12dateCard{
   width:100%;min-width:0;padding:.5rem;background:#fff0cb;color:var(--tavern-ink);border-color:#c08b47;box-shadow:none;
 }
@@ -203,10 +202,9 @@ body.rduTavern.rduLounge .rduLoungeNav{grid-template-columns:repeat(4,minmax(0,1
 .rduTavern .rduLoungeNav small{overflow-wrap:anywhere}
 .rduTavern .rduLoungeNav img,.rduTavern img.aid-tool-icon{display:block;width:30px;height:30px;object-fit:contain;margin:auto}
 body.rduTavern.rduLounge .rduLoungeNav button[aria-current=page]{border-image:var(--art-frames-button-selected) 60 fill / 10px stretch}
-.rduTavern :is(#login,.tavern-upcoming,#v11HomeEvent .v12featured){border-image:var(--art-frames-parchment-panel) 112 fill / 22px stretch;background:var(--art-textures-parchment) 0 0/384px 256px repeat,#ffe1a1!important;color:#321508}
-.rduTavern :is(#login,.tavern-upcoming,#v11HomeEvent .v12featured) :is(h2,h3,p,label,small){color:#321508}
-.rduTavern :is(.tavern-upcoming h2,#v11HomeEvent .v12kicker){background:var(--art-decorations-parchment-banner) center/100% 100% no-repeat;padding:.4rem 1.25rem;text-align:center;color:#601c14!important}
-.rduTavern .tavern-upcoming{padding:.65rem .85rem}
+.rduTavern :is(#login,#v11HomeEvent .v12featured){border-image:var(--art-frames-parchment-panel) 112 fill / 22px stretch;background:var(--art-textures-parchment) 0 0/384px 256px repeat,#ffe1a1!important;color:#321508}
+.rduTavern :is(#login,#v11HomeEvent .v12featured) :is(h2,h3,p,label,small){color:#321508}
+.rduTavern #v11HomeEvent .v12kicker{background:var(--art-decorations-parchment-banner) center/100% 100% no-repeat;padding:.4rem 1.25rem;text-align:center;color:#601c14!important}
 .rduTavern .tavern-upcoming .v12carousel{max-height:none}
 .rduTavern .tavern-upcoming .v12dateCard{border-image:var(--art-frames-event-card) 85 fill / 12px stretch;padding:.2rem;background:#ffe1a1!important}
 .rduTavern .tavern-event-row{display:grid;grid-template-columns:clamp(54px,16vw,96px) minmax(0,1fr) auto;align-items:center;text-align:left;column-gap:.5rem;width:100%}
@@ -223,8 +221,7 @@ body.rduTavern.rduLounge .rduLoungeNav button[aria-current=page]{border-image:va
 @media(min-width:960px){
 .rduTavern #page-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
 .rduTavern #page-home>*{grid-column:1/-1}
-.rduTavern #page-home>#v11HomeEvent{grid-column:1;grid-row:2}
-.rduTavern #page-home>.tavern-upcoming{grid-column:2;grid-row:2;margin:0}
+
 }
 
 
@@ -246,3 +243,34 @@ body.rduTavern.rduLounge .rduLoungeActions button{width:44px;min-width:44px;marg
 .rduTavern .tavern-empty{grid-column:1/-1;text-align:center}
 .rduTavern .tavern-unlearned > img{width:48px;height:48px;object-fit:contain;float:inline-start;margin-inline-end:.5rem}
 .rduTavern .aid-shelf-badge-teach img{display:block;width:18px;height:18px;object-fit:contain}
+
+.rduTavern .tavern-upcoming .v12dateCard{
+  flex:0 0 clamp(174px,52vw,224px);aspect-ratio:1;align-self:start;
+  display:flex;flex-direction:column;box-sizing:border-box;
+}
+.rduTavern .tavern-upcoming .v12dateOpen{
+  display:flex;flex:1;flex-direction:column;align-items:stretch;justify-content:start;
+  gap:.3rem;padding:.55rem;white-space:normal;text-align:left;overflow-wrap:anywhere;
+}
+.rduTavern .tavern-upcoming .tavern-event-row > img:first-child{
+  width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;
+}
+.rduTavern .tavern-upcoming .tavern-event-row > img:last-child{display:none}
+.rduTavern .tavern-upcoming .v12dateOpen > strong{font-size:1rem;line-height:1.22}
+@media(max-width:600px){
+  .rduTavern .tavern-upcoming .v12carousel{margin-inline:-.35rem;padding-inline:.5rem}
+}
+.rduTavern #page-log .rduGameTypes{display:flex;flex-wrap:wrap;gap:.45rem}
+.rduTavern #page-log .rduGameTypes button{flex:1 0 8.5rem;max-width:100%;white-space:normal;text-wrap:balance;line-height:1.25;padding:.5rem .65rem}
+.rduTavern :is(#page-log .rduGameTypes button,#login button):not(.secondary):not([aria-pressed=true]){color:#321508}
+.rduTavern #page-leaderboards h2,.rduTavern .rduRetroScoreboard h3{font-family:var(--tavern-title);text-shadow:none;text-transform:none;letter-spacing:normal}
+.rduTavern .rduRetroScoreboard{--score-ink:#fff0cf;background:#30170e;border:1px solid #b58143;border-radius:12px;box-shadow:var(--tavern-shadow)}
+.rduTavern .rduRetroScoreboard > h3{border-bottom:1px solid #b58143}
+.rduTavern #page-leaderboards > h2{padding:.7rem 4rem .7rem .85rem;background:var(--art-decorations-trophy) right .7rem center/auto 90% no-repeat,#30170e;border-bottom:1px solid #b58143}
+.rduTavern .rduRetroScoreboard :is(.resultButtons,.rduScorePeriod,.rduRankUp,.rduRankDown,.rduRankNeutral){font-family:inherit;letter-spacing:normal}
+.rduTavern .rduRetroScoreboard>.resultButtons button,.rduTavern .rduRetroScoreboard select{border:1px solid #b58143;border-radius:8px;background:#49301f;color:#fff0cf;box-shadow:none}
+.rduTavern .rduRetroScoreboard>.resultButtons button[aria-pressed=true]{background:#e0b668!important;color:#321508!important}
+.rduTavern .rduRetroScoreboard .rdu143ScoreRow{--row-bg:#402518;--row-edge:#94643f;border-width:1px!important;border-radius:8px!important;background:var(--row-bg)!important;box-shadow:none}
+.rduTavern .rduRetroScoreboard .rduScorePeriod{color:#fff0cf;border-bottom:1px solid #b58143}
+.rduTavern .rduRetroScoreboard .rduScoreNumbers b{color:#f4c76b}
+.rduTavern .rduScoreArt{image-rendering:auto}
