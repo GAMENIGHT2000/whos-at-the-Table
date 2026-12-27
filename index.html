@@ -4031,10 +4031,10 @@ function rdu143RenderMembership(result){
   dialog.showModal();
 }
 const rdu143Profile=$('page-profile');
-const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs');
+const rdu143Tabs=v11node('nav',undefined,'rdu143ProfileTabs rdu143ProfilePrimaryTabs');
 rdu143Tabs.setAttribute('aria-label','My Profile sections');
 const rdu143Panels=new Map();
-const rdu143TabLabels=['Customize Myself','Overview','My Achievements','View Others'];
+const rdu143TabLabels=['Customize Myself','Overview','Game History','My Achievements','View Others'];
 const rdu143ProfileHeading=rdu143Profile.querySelector('h2');
 rdu143ProfileHeading.textContent='My Profile';
 const rduPresidentProfileLink=$('adminLink');
@@ -4060,7 +4060,6 @@ for(const [name,title,refresh] of [
   ['Game Stats','Game Stats',panel=>rdu143ProfileSummary(panel,'Game Stats')],
   ['Game Champions','Championships',()=>rduRenderProfileChampionships()],
   ['My Games','My Games'],
-  ['Game History','Game History',panel=>rdu143ProfileSummary(panel,'Game History')],
 ]){
   const details=v11details(title),panel=v11node('div');
   details.open=name==='Game Stats';
@@ -4926,6 +4925,7 @@ function rdu143ShowProfileTab(label){
       section.details.scrollIntoView({block:'nearest'});
     }
   }
+  if(label==='Game History')void rdu143ProfileSummary(rdu143Panel(label),label);
   if(label==='My Achievements')w9loadAwards();
   if(label==='View Others')rduRenderOtherPlayers();
   if(label==='Customize Myself')rduShowCustomizeSection(rduCustomizeActive);
@@ -4946,6 +4946,7 @@ w9show=function(page){
 };
 const rdu143Style=v11node('style',`
 .rdu143ProfileTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:.3rem 0 .65rem}
+.rdu143ProfilePrimaryTabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .rduCustomizeTabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:480px){.rdu143ProfileTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rdu143ProfileTabs button{min-width:0;min-height:44px;padding:.4rem .2rem;white-space:normal}
