@@ -112,6 +112,9 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     searchLabel.append(search);
     const matches = el('div');
     matches.className = 'aid-shelf-matches';
+    const pinned = el('div');
+    pinned.className = 'aid-shelf-pin';
+    pinned.hidden = true;
     const grid = el('div');
     grid.className = 'aid-shelf-grid';
     grid.setAttribute('role', 'group');
@@ -185,7 +188,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         for (const [entry,root] of badgeTargets) paintBadges(entry,root);
       } catch {}
     }
-    browse.append(searchLabel, matches, el('p', 'Shelves'), grid, results);
+    browse.append(searchLabel, pinned, matches, el('p', 'Shelves'), grid, results);
     content.append(browse, lessons);
     void refreshBadges();
     if (teaching) {
@@ -287,11 +290,45 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
       if (!grid.isConnected) return;
       if (!browse.hidden) status.textContent = '';
       const tiles = new Map();
-      function showShelf(number, selection) {
+      function addGameTile(root,shelf) {
+        const {entry}=shelf;
+        const [title,expansions,bggID]=entry;
+        const label=title+(expansions.length?' +'+expansions.length:'');
+        const tileTop=el('div');
+        tileTop.className='aid-shelf-tile-top';
+        root.append(tileTop);
+        if(openGame){
+          const gameButton=button(label,async ()=>{
+            const current=()=>dialog.open&&root.isConnected;
+            gameButton.disabled=true;
+            status.textContent='Opening '+title+'…';
+            try{
+              const route=await openGame({title,bggID,shelf});
+              if(!current())return;
+              if(!route){status.textContent='No game page is linked to '+title+' yet.';return;}
+              dialog.close();
+              route();
+            }catch{
+              if(current())status.textContent='Could not open '+title+'. Try again.';
+            }finally{gameButton.disabled=false;}
+          },tileTop);
+          gameButton.className='aid-shelf-game';
+        }else tileTop.append(el('span',label));
+        if(shelfBadges){
+          const badges=el('span');
+          badges.className='aid-shelf-badges';
+          tileTop.append(badges);
+          badgeTargets.push([entry,badges]);
+          paintBadges(entry,badges);
+        }
+      }
+      function showShelf(number, selection, reveal=false) {
         for (const [shelf, tile] of tiles) tile.setAttribute('aria-pressed', String(shelf === number));
         matches.replaceChildren();
         status.textContent = '';
         badgeTargets.length = 0;
+        pinned.hidden=true;
+        pinned.replaceChildren();
         results.replaceChildren(el('h3', 'Shelf ' + number));
         const rows = catalog[number] ?? [];
         if (!rows.length) {
@@ -303,45 +340,10 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
           results.append(el('h4', rowLabel));
           const list = el('ul');
           for (const entry of games) {
-            const [title, expansions, bggID] = entry;
+            const [,expansions] = entry;
             const item = el('li');
             const isSelected = entry === selection?.entry;
-            const label = title + (expansions.length ? ' +' + expansions.length : '');
-            const tileTop = el('div');
-            tileTop.className = 'aid-shelf-tile-top';
-            item.append(tileTop);
-            if (openGame) {
-              const gameButton = button(label, async () => {
-                const current = () => dialog.open && item.isConnected;
-                gameButton.disabled = true;
-                status.textContent = 'Opening ' + title + '…';
-                try {
-                  const shelf = {number, rowLabel, entry, expansion:isSelected ? selection.expansion : undefined};
-                  const route = await openGame({title,bggID,shelf});
-                  if (!current()) return;
-                  if (!route) {
-                    status.textContent = 'No game page is linked to ' + title + ' yet.';
-                    return;
-                  }
-                  dialog.close();
-                  route();
-                } catch {
-                  if (current()) status.textContent = 'Could not open ' + title + '. Try again.';
-                } finally {
-                  gameButton.disabled = false;
-                }
-              }, tileTop);
-              gameButton.className = 'aid-shelf-game';
-            } else {
-              tileTop.append(el('span',label));
-            }
-            if (shelfBadges) {
-              const badges = el('span');
-              badges.className = 'aid-shelf-badges';
-              tileTop.append(badges);
-              badgeTargets.push([entry,badges]);
-              paintBadges(entry,badges);
-            }
+            addGameTile(item,{number,rowLabel,entry,expansion:isSelected?selection.expansion:undefined});
             if (expansions.length) {
               const details = el('details');
               const summary = el('summary', 'Expansions');
@@ -361,9 +363,18 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
           results.append(list);
         }
         if (selected) {
-          status.textContent = selection.entry[0] + ' · Shelf ' + number + ' · ' + selection.rowLabel;
-          selected.focus({preventScroll:true});
-          selected.scrollIntoView({block:'nearest'});
+          const location='Shelf '+number+' · '+selection.rowLabel;
+          status.textContent=selection.entry[0]+' · '+location;
+          const revealGame=()=>{
+            selected.focus({preventScroll:true});
+            selected.scrollIntoView({block:'nearest'});
+          };
+          pinned.hidden=false;
+          addGameTile(pinned,selection);
+          pinned.append(el('small',location));
+          button('Show on Shelf',revealGame,pinned);
+          if(reveal)revealGame();
+          else pinned.querySelector('.aid-shelf-game')?.focus();
         }
       }
       for (let number = 1; number <= 37; number++) {
@@ -386,6 +397,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         matches.replaceChildren();
         status.textContent = '';
         const query = normalize(search.value);
+        pinned.hidden = Boolean(query) || !pinned.childElementCount;
         if (!query) return;
         const hits = locations.flatMap(location => {
           const [title, expansions] = location.entry;
@@ -404,7 +416,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
           result.append(el('small', 'Shelf ' + hit.number + ' · ' + hit.rowLabel + ' · Box ' + hit.spot));
         }
       });
-      if (restore) showShelf(restore.number, restore);
+      if (restore) showShelf(restore.number, restore, true);
     } catch {
       if (grid.isConnected && !browse.hidden) status.textContent = 'Could not load shelves. Reopen Games to try again.';
     }

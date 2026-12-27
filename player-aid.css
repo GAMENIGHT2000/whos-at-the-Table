@@ -145,12 +145,20 @@
 }
 .player-aid .aid-shelf-matches button { margin: 0; text-align: left; }
 .aid-shelf-matches small { display: block; color: #e3d7ef; }
-.aid-shelf-results > ul > li.aid-shelf-selected {
+.aid-shelf-results > ul > li.aid-shelf-selected,.aid-shelf-pin {
   background: linear-gradient(145deg,#ffe6a0,#f2bd4c 70%,#e5a62a);
   color: #271802;
   border-left-color: #a2640d;
   font-weight: 650;
 }
+.aid-shelf-pin {
+  margin-block: .35rem .6rem;
+  padding: .35rem .55rem;
+  border-left: .25rem solid #a2640d;
+  border-radius: .35rem;
+}
+.aid-shelf-pin[hidden]{display:none}
+.aid-shelf-pin small { margin-inline-end: .5rem; }
 .rdu-rate-game .rdu-rate-count {
   display: inline-block;
   min-width: 1.3em;
