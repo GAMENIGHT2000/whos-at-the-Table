@@ -2511,13 +2511,13 @@ function rduLeaveQuest(){
   }
 }
 function rduSyncQuestPage(){
+  if(location.hash==='#quest')history.replaceState(history.state,'',location.pathname+location.search);
   if(location.hash==='#quest'){
     if(!w9role||rduQuestPage)return;
     const page=document.createElement('main');
     page.setAttribute('aria-label','RDU Quest');
     page.style.cssText='position:fixed;inset:0;z-index:20000;max-width:none;width:100%;margin:0;padding:0;overflow:auto;background:#190f18;color:#fff3d1';
     rduQuestPage=page;
-    document.body.classList.remove('rduTavern');
     rduQuestPreviousFocus=document.activeElement;
     rduQuestPreviousOverflow=document.body.style.overflow;
     document.body.style.overflow='hidden';
@@ -2528,7 +2528,6 @@ function rduSyncQuestPage(){
     rduQuestPage.firstElementChild?.dispatchEvent(new Event('close'));
     rduQuestPage.remove();
     rduQuestPage=undefined;
-    document.body.classList.add('rduTavern');
     document.querySelector('main').inert=false;
     document.body.style.overflow=rduQuestPreviousOverflow;
     rduQuestPreviousFocus?.focus({preventScroll:true});
@@ -7225,19 +7224,6 @@ loungeMore.append(tavernImage('icons-menu'));
 loungeActions.append(loungeProfile,loungeAlerts);
 loungeTop.append(loungeMore,loungeBrand,loungeActions);
 v103header.append(loungeTop);
-const tavernQuick=v11node('nav',undefined,'tavern-quick');
-tavernQuick.setAttribute('aria-label','Quick access');
-for(const [glyph,label,open] of [
-  ['games','Games',()=>rduOpenPlayerAid(undefined,'games')],
-  ['score-sheets','Score Sheets',()=>rduOpenPlayerAid(undefined,'scores')],
-  ['player-aids','Player Aids',()=>rduOpenPlayerAid()],
-  ['quest','Quest',rduEnterQuest]
-]){
-  const shortcut=v11btn(label,open);
-  const icon=tavernImage('icons-'+glyph);
-  shortcut.prepend(icon);
-  tavernQuick.append(shortcut);
-}
 const tavernSign=v11node('div',undefined,'tavern-sign');
 const tavernTitle=v11node('h1');
 tavernTitle.append(tavernImage('branding-tavern-sign',{alt:'RDU Game Night'}));
@@ -7247,7 +7233,7 @@ document.querySelector('.hero').prepend(publicBrand);
 v11HomeEvent.before(tavernSign);
 const tavernUpcoming=v11node('section',undefined,'tavern-upcoming');
 tavernUpcoming.hidden=true;
-v11HomeEvent.after(tavernQuick,tavernUpcoming);
+v11HomeEvent.after(tavernUpcoming);
 function tavernEmpty(key,message){
   const empty=v11node('div',undefined,'tavern-empty');
   empty.append(tavernImage('decorations-empty-'+key,{lazy:true}),v11node('p',message));
@@ -7299,7 +7285,7 @@ v11renderHome=function(){
 
 const loungeNav=v11node('nav',undefined,'rduLoungeNav');
 loungeNav.setAttribute('aria-label','Main navigation');
-for(const [key,label,symbol] of [['home','Home','home'],['events','Events','events'],['directory','Members','members'],['leaderboards','Leaderboards','leaderboards'],['profile','Profile','profile']]){
+for(const [key,label,symbol] of [['home','Home','home'],['log','Log Game','games'],['leaderboards','Leaderboard','leaderboards'],['aid','Player Aid','player-aids']]){
   const button=v11btn('',()=>key==='aid'?v111firstBtn.click():w9show(key));
   const icon=tavernImage('icons-'+symbol);
   button.append(icon,v11node('small',label));button.dataset.page=key;
@@ -7342,21 +7328,6 @@ const loungeBellRender=v13bellRender;v13bellRender=function(...args){
  rduRefreshLounge();
  return result;
 };
-const loungeRenderMore=v13moreRender;v13moreRender=function(...args){
- const result=loungeRenderMore.apply(this,args);
- const shortcuts=v11node('div',undefined,'rduLoungeShortcuts');
- for(const [label,target] of [['Log Game','log'],['Members','directory'],['Events','events'],['Game Library','library'],['Community Chat','chat'],['My Achievements','achievements'],['My Profile','profile']]){
-   const button=v11btn(label,()=>w9show(target));
-   const icon=({log:'games',directory:'members',events:'events',library:'games',chat:'chat',achievements:'achievements',profile:'profile'})[target];
-   button.prepend(tavernImage('icons-'+icon,{lazy:true}));
-   shortcuts.append(button);
- }
- shortcuts.append(v11btn('Player Aid',()=>rduOpenPlayerAid()));
- v13extra.prepend(shortcuts);
- return result;
-};
-
-
 const themedNoticeHost=v11node('section');
 const themedAchievementHost=v11node('section');
 let themedCount=0;
