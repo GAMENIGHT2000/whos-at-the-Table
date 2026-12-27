@@ -4869,7 +4869,7 @@ function rduRelationshipMarkers(player){
     [player.fellowship,'○','Fellowship','fellowship','You’ve played together in cooperative games or on the same team enough times to earn Fellowship.'],
     [player.rivals?.length||player.rival,'⚔','Rival','rival','This season’s head-to-head record.'],
     [player.koGames?.length??player.ko,'🩸','KO','ko','A large defeat based on the score gap compared with the game’s average score.',player.koGames?.length??player.ko],
-    [player.annihilationGames?.length??player.annihilated,'☠','Annihilation','skull','A defeat with an even larger score gap than a KO.',player.annihilationGames?.length??player.annihilated]
+    [player.annihilationGames?.length??player.annihilated,'☠','Annihilation','skull','A defeat with an even larger score gap than a KO. Only the biggest defeat per play counts.',player.annihilationGames?.length??player.annihilated]
   ]){
     if(!show)continue;
     const summary=count==null?label:label+' defeats received: '+count;
@@ -4884,7 +4884,10 @@ function rduRelationshipMarkers(player){
       const details=kind==='rival'?(records?.map(rival=>
         rival.name+' · '+rival.played+' '+(rival.played===1?'game':'games')+' · '+
         rival.wins+' '+(rival.wins===1?'win':'wins')+' · '+
-        rival.opponentWins+' '+(rival.opponentWins===1?'loss':'losses'))??player.rivals):games?.map(game=>game.title+' · '+w9localDate(game.date)+' · vs. '+game.opponent);
+        rival.opponentWins+' '+(rival.opponentWins===1?'loss':'losses'))??player.rivals):games?.map(game=>{
+          const date=/^\d{4}-\d{2}-\d{2}$/.test(game.date)?game.date:w9localDate(game.date).slice(0,10);
+          return [game.title,date,'vs. '+game.opponent].filter(Boolean).join(' · ');
+        });
       if(details?.length){
         const list=v11node('ul');
         for(const detail of details)list.append(v11node('li',detail));
