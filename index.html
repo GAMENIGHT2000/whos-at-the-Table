@@ -1381,13 +1381,20 @@ async function v10open(route,selected){
     }
     info.append(expansions);
   }
-  if(memberGame){
+  if(role){
     const personal=w9el('section');
     personal.append(w9el('h3','Your game activity'));
-    if(memberGame.activity){
+    personal.append(w9button('My Game History',()=>{
+      if(!current()||!w9role)return;
+      w9show('profile');
+      if(w9page!=='profile')return;
+      rdu143ShowProfileTab('Game History',{gameID:game.gameID||route.gameID,bggID:id,name:game.name});
+      rdu143Panels.get('Game History').button.focus();
+    }));
+    if(memberGame?.activity){
       const stats=memberGame.activity.stats||{};
       v14personal(personal,game,stats.history||[],memberGame.own,(stats.played||[]).some(entry=>entry.gameID===game.gameID));
-    }else personal.append(w9el('p','Your game activity is unavailable right now.'));
+    }else if(memberGame)personal.append(w9el('p','Your game activity is unavailable right now.'));
     info.append(personal);
   }
   if(game.video||game.rules){
@@ -4680,7 +4687,7 @@ async function rduOpenProfilePlay(row){
     if(dialog.open && epoch===w9epoch)status.textContent=error.message || 'Could not load results.';
   }
 }
-function rdu143HistoryEntry(row,history,showGamePlays){
+function rdu143HistoryEntry(row,history,showGamePlays,refreshHistory){
   const card=v11node('article',undefined,'record');
   if(/^\d+$/.test(String(row.bggID))||row.gameID&&row.name!=='Unknown game'){
     card.append(v11btn(row.name,()=>v14selectGame({gameID:row.gameID,name:row.name,bggID:String(row.bggID||''),image:row.image})));
@@ -4702,13 +4709,13 @@ function rdu143HistoryEntry(row,history,showGamePlays){
   if(history&&row.canEditTeachers)card.append(v11btn('Edit teachers',()=>rduPickTeachers(
     (row.teachers||[]).map(teacher=>teacher.id),async teachers=>{
       await w9api('rduTeaching',{operation:'save',sessionID:row.id,teachers});
-      rdu143ShowProfileTab('Game History');
+      await refreshHistory?.();
     })));
   if(history)card.append(v11btn('View Scores & Results',()=>rduOpenProfilePlay(row)));
   else if(showGamePlays)card.append(v11btn('View Plays',()=>showGamePlays(row)));
   return card;
 }
-async function rdu143ProfileSummary(panel,label){
+async function rdu143ProfileSummary(panel,label,initialGame){
   const epoch=w9epoch,history=label==='Game History';
   const form=v11node('form'),content=v11node('div'),list=v11node('div'),status=v11node('p');
   const select=(label,options)=>{
@@ -4734,7 +4741,7 @@ async function rdu143ProfileSummary(panel,label){
   const apply=v11node('button','Apply filters');
   apply.type='submit';form.append(apply);
   const gameFilter=v11node('p');
-  const allGames=v11btn('Clear game',()=>{selectedGame=null;load();});
+  const allGames=v11btn('All Games',()=>{selectedGame=null;historyType.value='games';load();});
   if(history)form.append(gameFilter,allGames);
   const more=v11btn('Show more',()=>load(offset));
   more.hidden=true;
@@ -4762,7 +4769,7 @@ async function rdu143ProfileSummary(panel,label){
     try{
       const response=await w9api('rdu143ProfileActivity',{
         period:period?.value,view:history&&!grouped?'history':'games',query:search.value,offset:start,
-        gameID:selectedGame?.gameID,
+        gameID:selectedGame?.gameID,bggID:selectedGame?.gameID?undefined:selectedGame?.bggID,
         logOnly:historyType?.value==='logged',mode:mode?.value,outcome:outcome?.value,
         from:from?.value,to:to?.value,ascending:direction?.value==='oldest'
       });
@@ -4785,14 +4792,18 @@ async function rdu143ProfileSummary(panel,label){
           if(leadingLoss)content.append(rdu143StreakBadge(streaks.currentLoss,false));
         }
       }
-      for(const row of rows)list.append(rdu143HistoryEntry(row,history&&!grouped,grouped?showGamePlays:null));
+      for(const row of rows)list.append(rdu143HistoryEntry(row,history&&!grouped,grouped?showGamePlays:null,()=>load()));
       offset=start+rows.length;more.hidden=offset>=total;
-      status.textContent=!total?'No matching games.':'';
+      status.textContent=!total?(selectedGame?'No matching plays for '+selectedGame.name+'.':'No matching games.'):'';
     }catch(error){if(epoch===w9epoch&&ticket===sequence)status.textContent=error.message;}
   }
   form.onsubmit=event=>{event.preventDefault();load();};
   if(period)period.onchange=()=>load();
   if(historyType)historyType.onchange=()=>{selectedGame=null;load();};
+  if(history&&initialGame){
+    selectedGame=initialGame;
+    historyType.value='played';
+  }
   await load();
 }
 
@@ -4907,7 +4918,7 @@ async function rduRenderProfileChampionships(){
     panel.replaceChildren(current,previous);
   }catch(error){if(epoch===w9epoch)status.textContent=error.message;}
 }
-function rdu143ShowProfileTab(label){
+function rdu143ShowProfileTab(label,initialGame){
   const section=rdu143OverviewSections.get(label);
   if(section)label='Overview';
   rdu143SelectedTab=label;
@@ -4925,7 +4936,7 @@ function rdu143ShowProfileTab(label){
       section.details.scrollIntoView({block:'nearest'});
     }
   }
-  if(label==='Game History')void rdu143ProfileSummary(rdu143Panel(label),label);
+  if(label==='Game History')void rdu143ProfileSummary(rdu143Panel(label),label,initialGame);
   if(label==='My Achievements')w9loadAwards();
   if(label==='View Others')rduRenderOtherPlayers();
   if(label==='Customize Myself')rduShowCustomizeSection(rduCustomizeActive);
