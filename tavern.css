@@ -65,8 +65,7 @@ body.rduTavern.rduLounge .rduLoungeNav {
 body.rduTavern.rduLounge .rduLoungeNav button { color:#f6dfb4;border:1px solid transparent; }
 body.rduTavern.rduLounge .rduLoungeNav [aria-current=page] { background:#624022!important;color:#fff0c8;border-color:var(--tavern-gold); }
 .rduTavern :is(.hero,.welcomeHero) {
-  background:linear-gradient(90deg,#26150ff7 15%,#352014cf 58%,#35201443),
-    var(--art-backgrounds-login-mobile) center right/auto 145% no-repeat,#402518;
+  background:linear-gradient(90deg,#26150ff7 15%,#352014cf 58%,#35201443),#402518;
   border:1px solid var(--tavern-gold);
   border-radius:var(--tavern-radius);
   box-shadow:var(--tavern-shadow);
@@ -82,8 +81,7 @@ body.rduTavern.rduLounge :is(.eventCard,.record,dialog,.v13featuredTable,.v12dat
 }
 body.rduTavern.rduLounge #v11HomeEvent :is(.eventCard,.v13featuredTable) {
   border-color:var(--tavern-gold);
-  background:linear-gradient(90deg,#3e2519f7,#3e2519d9 62%,#3e251990),
-    var(--art-backgrounds-home-desktop) center right/cover,#402518;
+  background:linear-gradient(90deg,#3e2519f7,#3e2519d9 62%,#3e251990),#402518;
   box-shadow:var(--tavern-shadow);
 }
 .rduTavern #v11HomeEvent .v11eventTitle {color:#fff3d7;text-shadow:0 1px 4px #281508}
@@ -255,3 +253,4 @@ body.rduTavern.rduLounge .rduLoungeActions button{width:44px;min-width:44px;marg
 .rduTavern .tavern-upcoming .v12dateCard{min-height:0;min-width:0}
 .rduTavern .tavern-upcoming .tavern-event-row{background:transparent;color:#321508;border:0;padding:.35rem}
 @media(min-width:768px){.rduTavern .tavern-unlearned{background:linear-gradient(#2f190fc4,#2f190fe6),var(--art-backgrounds-unlearned-desktop) center/cover no-repeat,#30170e}}
+
