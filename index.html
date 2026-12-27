@@ -4060,7 +4060,7 @@ for(const [name,title,refresh] of [
   ['Game Stats','Game Stats',panel=>rdu143ProfileSummary(panel,'Game Stats')],
   ['Game Champions','Championships',()=>rduRenderProfileChampionships()],
   ['My Games','My Games'],
-  ['Game History','History',panel=>rdu143ProfileSummary(panel,'Game History')],
+  ['Game History','Game History',panel=>rdu143ProfileSummary(panel,'Game History')],
 ]){
   const details=v11details(title),panel=v11node('div');
   details.open=name==='Game Stats';
@@ -4640,10 +4640,51 @@ async function rduPickTeachers(initial,save){
     status.after(apply);
   }catch(error){status.textContent=error.message;}
 }
-function rdu143HistoryEntry(row,history){
+async function rduOpenProfilePlay(row){
+  const epoch=w9epoch;
+  const dialog=v11node('dialog',undefined,'v103dialog rdu-profile-play');
+  const status=v11node('p','Loading results…');
+  status.setAttribute('role','status');
+  const close=v11btn('Close',()=>dialog.close());
+  const trigger=document.activeElement;
+  dialog.setAttribute('aria-label',row.name+' play details');
+  dialog.append(v11node('h2',row.name),close,status);
+  dialog.addEventListener('close',()=>{dialog.remove();trigger?.focus();},{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  try{
+    const {play}=await w9api('rdu143ProfileActivity',{view:'session',sessionID:row.id});
+    if(!dialog.open || epoch!==w9epoch)return;
+    status.textContent='';
+    const mode={'Everybody Won':'Cooperative win','Everybody Lost':'Cooperative loss'}[play.mode] || play.mode;
+    dialog.append(v11node('p',[play.date,mode,play.minutes?play.minutes+' minutes':''].filter(Boolean).join(' · ')));
+    const scroll=v11node('div',undefined,'rdu-profile-play-table');
+    const table=v11node('table');
+    const caption=v11node('caption','Table results');
+    const header=v11node('tr');
+    const columns=['Player','Score','Place','Result',...(play.players.some(player=>player.team)?['Team']:[])];
+    for(const label of columns){const cell=v11node('th',label);cell.scope='col';header.append(cell);}
+    const head=v11node('thead');head.append(header);
+    const results=v11node('tbody');
+    for(const player of play.players){
+      const line=v11node('tr');
+      const name=v11node('th',player.name+(player.you?' (you)':''));name.scope='row';line.append(name);
+      for(const value of [player.score,player.place,player.outcome,...(columns.length===5?[player.team]:[])]){
+        line.append(v11node('td',value==null||value===''?'—':String(value)));
+      }
+      results.append(line);
+    }
+    table.append(caption,head,results);
+    scroll.append(table);dialog.append(scroll);
+    if(!play.players.length)dialog.append(v11node('p','No individual results were recorded.'));
+  }catch(error){
+    if(dialog.open && epoch===w9epoch)status.textContent=error.message || 'Could not load results.';
+  }
+}
+function rdu143HistoryEntry(row,history,showGamePlays){
   const card=v11node('article',undefined,'record');
   if(/^\d+$/.test(String(row.bggID))||row.gameID&&row.name!=='Unknown game'){
-    card.append(v11btn(row.name,()=>v10open({bggID:String(row.bggID||'')},{gameID:row.gameID,name:row.name,bggID:String(row.bggID||''),image:row.image})));
+    card.append(v11btn(row.name,()=>v14selectGame({gameID:row.gameID,name:row.name,bggID:String(row.bggID||''),image:row.image})));
   }else card.append(v11node('h3',row.name));
   if(/^https:\/\//i.test(row.image)){
     const image=v11node('img');
@@ -4664,6 +4705,8 @@ function rdu143HistoryEntry(row,history){
       await w9api('rduTeaching',{operation:'save',sessionID:row.id,teachers});
       rdu143ShowProfileTab('Game History');
     })));
+  if(history)card.append(v11btn('View Scores & Results',()=>rduOpenProfilePlay(row)));
+  else if(showGamePlays)card.append(v11btn('View Plays',()=>showGamePlays(row)));
   return card;
 }
 async function rdu143ProfileSummary(panel,label){
@@ -4677,7 +4720,7 @@ async function rdu143ProfileSummary(panel,label){
   };
   panel.replaceChildren();
   const period=!history?select('Period',[['All-Time','all-time'],['Season','season'],['Yearly','year']]):null;
-  const historyType=history?select('History',[['Games I Played','played'],['Games I Logged','logged']]):null;
+  const historyType=history?select('History',[['By Game','games'],['Games I Played','played'],['Games I Logged','logged']]):null;
   const mode=history?select('Game type',[['All modes',''],['Competitive','Competitive'],['Cooperative win','Everybody Won'],
     ['Cooperative loss','Everybody Lost'],['Team vs. Team','Team vs. Team']]):null;
   const outcome=history?select('Result',[['All results',''],['Victories','Win'],['Losses','Loss']]):null;
@@ -4691,19 +4734,36 @@ async function rdu143ProfileSummary(panel,label){
   search.type='search';searchLabel.append(search);form.append(searchLabel);
   const apply=v11node('button','Apply filters');
   apply.type='submit';form.append(apply);
+  const gameFilter=v11node('p');
+  const allGames=v11btn('Clear game',()=>{selectedGame=null;load();});
+  if(history)form.append(gameFilter,allGames);
   const more=v11btn('Show more',()=>load(offset));
   more.hidden=true;
   status.setAttribute('role','status');
   panel.append(form);
   panel.append(content,status,list,more);
-  let sequence=0,offset=0;
+  let sequence=0,offset=0,selectedGame=null;
+  function showGamePlays(game){
+    selectedGame=game;
+    historyType.value='played';
+    search.value='';
+    for(const input of [mode,outcome,from,to])input.value='';
+    void load();
+  }
   async function load(start=0){
     const ticket=++sequence;
+    const grouped=historyType?.value==='games';
+    if(history){
+      for(const input of [mode,outcome,direction,from,to])input.closest('label').hidden=grouped;
+      gameFilter.hidden=allGames.hidden=!selectedGame;
+      gameFilter.textContent=selectedGame?'Plays of '+selectedGame.name:'';
+    }
     status.textContent='Loading…';more.hidden=true;
     if(!start)list.replaceChildren();
     try{
       const response=await w9api('rdu143ProfileActivity',{
-        period:period?.value,view:history?'history':'games',query:search.value,offset:start,
+        period:period?.value,view:history&&!grouped?'history':'games',query:search.value,offset:start,
+        gameID:selectedGame?.gameID,
         logOnly:historyType?.value==='logged',mode:mode?.value,outcome:outcome?.value,
         from:from?.value,to:to?.value,ascending:direction?.value==='oldest'
       });
@@ -4726,14 +4786,14 @@ async function rdu143ProfileSummary(panel,label){
           if(leadingLoss)content.append(rdu143StreakBadge(streaks.currentLoss,false));
         }
       }
-      for(const row of rows)list.append(rdu143HistoryEntry(row,history));
+      for(const row of rows)list.append(rdu143HistoryEntry(row,history&&!grouped,grouped?showGamePlays:null));
       offset=start+rows.length;more.hidden=offset>=total;
       status.textContent=!total?'No matching games.':'';
     }catch(error){if(epoch===w9epoch&&ticket===sequence)status.textContent=error.message;}
   }
   form.onsubmit=event=>{event.preventDefault();load();};
   if(period)period.onchange=()=>load();
-  if(historyType)historyType.onchange=()=>load();
+  if(historyType)historyType.onchange=()=>{selectedGame=null;load();};
   await load();
 }
 
@@ -4908,6 +4968,10 @@ button.rduTaught[aria-pressed=true]{background:#ffcf57;color:#201419;border-colo
 .token.rdu143TierSilver{background:#43526c!important;color:#f0f4ff!important}
 .token.rdu143TierGold{background:#695011!important;color:#fff1a6!important}
 .rdu143HistoryArt{width:56px;height:56px;object-fit:contain;float:right}
+.rdu-profile-play-table{overflow-x:auto}
+.rdu-profile-play-table table{width:100%;border-collapse:collapse}
+.rdu-profile-play-table caption{text-align:left;font-weight:700;margin-bottom:.35rem}
+.rdu-profile-play-table th,.rdu-profile-play-table td{padding:.4rem;text-align:left;border-bottom:1px solid #65577d}
 .rdu143StreakBadge{display:inline-block;margin:.25rem}
 .rduScoreArt{width:22px;height:22px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-inline-end:.35rem}
 .rduEventDecoration{float:right;margin:.15rem .25rem .2rem .55rem;font-size:1.45rem;line-height:1;pointer-events:none}
