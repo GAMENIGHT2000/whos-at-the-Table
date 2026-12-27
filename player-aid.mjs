@@ -212,7 +212,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         const games = catalog.filter(game => game.canTeach === canTeach && game.name.toLowerCase().includes(query));
         games.sort((a,b) => {
           const rank = game => game.rank > 0 ? game.rank : Infinity;
-          return (canTeach ? 0 : rank(a)-rank(b)) || a.name.localeCompare(b.name);
+          return (canTeach ? 0 : Number(b.starred)-Number(a.starred) || rank(a)-rank(b)) || a.name.localeCompare(b.name);
         });
         list.replaceChildren();
         if (!games.length) list.append(el('li',query ? 'No games match that filter.' : 'No games in this list.'));
@@ -222,6 +222,44 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
           const name = el('span',game.name);
           if (!canTeach && game.rank > 0) name.append(el('small','BGG #' + game.rank));
           row.append(name);
+          const actions=el('div');
+          actions.className='aid-teaching-actions';
+          row.append(actions);
+          if(!canTeach&&teaching.star){
+            const star=button(game.starred?'★':'☆',async ()=>{
+              if(pending.has(game.id))return;
+              pending.add(game.id);
+              const restoreFocus=star===document.activeElement;
+              star.disabled=toggle.disabled=true;
+              const next=!game.starred;
+              try{
+                await teaching.star(game.id,next);
+                game.starred=next;
+                if(!lessons.isConnected)return;
+                const focusStillHere=document.activeElement===star||document.activeElement===document.body;
+                pending.delete(game.id);
+                renderLessons();
+                if(restoreFocus&&focusStillHere){
+                  [...list.querySelectorAll('.aid-learn-star')]
+                    .find(control=>control.dataset.gameId===game.id)?.focus();
+                }
+                status.textContent=game.name+(next?' moved to starred games.':' removed from starred games.');
+              }catch{
+                if(lessons.isConnected)status.textContent='Could not save your star. Try again.';
+              }finally{
+                pending.delete(game.id);
+                for(const control of list.querySelectorAll('button')){
+                  if(control.dataset.gameId===game.id)control.disabled=false;
+                }
+              }
+            },actions);
+            star.className='aid-learn-star';
+            star.dataset.gameId=game.id;
+            star.disabled=pending.has(game.id);
+            star.setAttribute('aria-pressed',String(Boolean(game.starred)));
+            star.setAttribute('aria-label',(game.starred?'Unstar ':'Star ')+game.name);
+            star.title=game.starred?'Remove from priorities':'Prioritize learning this game';
+          }
           const toggle = button(label,async () => {
             if (pending.has(game.id)) return;
             pending.add(game.id);
@@ -244,7 +282,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
                 if (control.dataset.gameId === game.id) control.disabled = false;
               }
             }
-          },row);
+          },actions);
           toggle.dataset.gameId = game.id;
           toggle.disabled = pending.has(game.id);
           toggle.setAttribute('aria-label',label + ' ' + game.name);

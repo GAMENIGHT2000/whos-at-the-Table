@@ -77,6 +77,10 @@
 }
 .aid-teaching-list small { display: block; color: #e3d7ef; }
 .aid-teaching-list button { flex: none; }
+.aid-teaching-actions { display: flex; align-items: center; flex: none; gap: .25rem; }
+.player-aid .aid-learn-star { min-width: 2.75rem; padding-inline: .25rem; color: #ffd373; font-size: 1.4rem; }
+.player-aid .aid-learn-star[aria-pressed=true] { background: #ffd373!important; color: #251700!important; outline: none; }
+.player-aid .aid-learn-star:focus-visible { outline: 3px solid #f8cc77; outline-offset: 2px; }
 .player-aid button.aid-mark-can-teach { background: #f4c76b; color: #271802; }
 .aid-shelf-tile-top {
   display: flex;
