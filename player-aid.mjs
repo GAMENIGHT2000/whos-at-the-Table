@@ -1,6 +1,7 @@
+import {tavernImage} from './tavern-art.mjs';
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, teaching, shelfBadges, markShelfPlayed, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, initialTool, teaching, shelfBadges, markShelfPlayed, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -65,6 +66,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     soundboard.leave();
     clearInterval(tick);
     heading.textContent = title;
+    dialog.dataset.tavernRoom = /score/i.test(title) ? 'score_sheets' : title === 'Games' ? 'library' : /learn|teach/i.test(title) ? 'unlearned' : 'player_aids';
     status.textContent = '';
     content.classList.remove('aid-sheet-content');
     content.replaceChildren();
@@ -87,7 +89,8 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         if (open === log || open === first) dialog.close();
         open();
       }, grid);
-      const illustration = el('span', icon);
+      const artwork = {'Games':'games','Score Sheets':'score-sheets','Log a Play':'games'}[label];
+      const illustration = artwork ? tavernImage('icons-'+artwork) : el('span', icon);
       illustration.className = 'aid-tool-icon';
       illustration.setAttribute('aria-hidden', 'true');
       tile.prepend(illustration);
@@ -101,6 +104,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
   async function shelves(restore) {
     screen('Games', false);
     const lessons = el('section');
+    lessons.className = 'tavern-lesson-panel';
     lessons.hidden = true;
     const browse = el('div');
     const searchLabel = el('label', 'Search games');
@@ -193,6 +197,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
     void refreshBadges();
     if (teaching) {
       let selectedMode = '';
+      let rankOnly = false;
       let loading;
       let catalog;
       const pending = new Set();
@@ -205,6 +210,26 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
       list.className = 'aid-teaching-list';
       const listHeading = el('h3');
       lessons.append(listHeading, filter, list);
+      const summary=el('section');
+      summary.className='tavern-unlearned';
+      const count=el('p','Loading unlearned games…');
+      count.setAttribute('role','status');
+      summary.append(el('h3','Unlearned Games'),count);
+      button('What Should I Learn?',()=>void switchMode('learn',true),summary);
+      browse.before(summary);
+      function updateUnlearned(){
+        if(!catalog)return;
+        const total=catalog.filter(game=>!game.canTeach).length;
+        count.textContent=total+' '+(total===1?'game':'games')+' to learn';
+      }
+      function loadTeaching(){
+        return loading ??= teaching.load().then(games=>{
+          catalog=games;
+          updateUnlearned();
+          return games;
+        }).finally(()=>{loading=null;});
+      }
+      void loadTeaching().catch(()=>{count.textContent='Open Learn to try again.';});
       function renderLessons() {
         if (!catalog || !selectedMode) return;
         const canTeach = selectedMode === 'teach';
@@ -212,7 +237,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         const games = catalog.filter(game => game.canTeach === canTeach && game.name.toLowerCase().includes(query));
         games.sort((a,b) => {
           const rank = game => game.rank > 0 ? game.rank : Infinity;
-          return (canTeach ? 0 : Number(b.starred)-Number(a.starred) || rank(a)-rank(b)) || a.name.localeCompare(b.name);
+          return (canTeach ? 0 : (!rankOnly ? Number(b.starred)-Number(a.starred) : 0) || rank(a)-rank(b)) || a.name.localeCompare(b.name);
         });
         list.replaceChildren();
         if (!games.length) list.append(el('li',query ? 'No games match that filter.' : 'No games in this list.'));
@@ -220,7 +245,6 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
           const row = el('li');
           const label = canTeach ? 'Can’t Teach' : 'Can Teach';
           const name = el('span',game.name);
-          if (!canTeach && game.rank > 0) name.append(el('small','BGG #' + game.rank));
           row.append(name);
           const actions=el('div');
           actions.className='aid-teaching-actions';
@@ -269,6 +293,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
               await teaching.save(game.id,!canTeach);
               void refreshBadges();
               game.canTeach = !canTeach;
+              updateUnlearned();
               if (!lessons.isConnected) return;
               const restoreFocus = row.contains(document.activeElement);
               renderLessons();
@@ -291,22 +316,22 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         }
       }
       filter.oninput = renderLessons;
-      async function switchMode(mode) {
-        selectedMode = selectedMode === mode ? '' : mode;
+      async function switchMode(mode, ranked = false) {
+        selectedMode = !ranked && selectedMode === mode && !rankOnly ? '' : mode;
+        rankOnly=ranked;
         for (const [key,tab] of tabs) tab.setAttribute('aria-pressed',String(key === selectedMode));
         browse.hidden = Boolean(selectedMode);
         lessons.hidden = !selectedMode;
         status.textContent = '';
         if (!selectedMode) return;
-        listHeading.textContent = selectedMode === 'teach' ? 'Can Teach' : 'Learn';
+        listHeading.textContent = selectedMode === 'teach' ? 'Can Teach' : ranked ? 'Ranked Games to Learn' : 'Learn';
         if (catalog) {
           renderLessons();
           return;
         }
         status.textContent = 'Loading games…';
         try {
-          loading ??= teaching.load().finally(() => { loading = null; });
-          catalog = await loading;
+          await loadTeaching();
           if (!lessons.isConnected || !selectedMode) return;
           status.textContent = '';
           renderLessons();
@@ -942,6 +967,8 @@ const list = el('ul');
     playerSelection.apply(players);
   }, playerSelection.initial);
   else if (initialShelf) void shelves(initialShelf);
+  else if (initialTool === 'games') void shelves();
+  else if (initialTool === 'scores') scoreSheetStart();
   else home();
   dialog.showModal();
   return dialog;

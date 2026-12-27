@@ -1,0 +1,257 @@
+:root {
+  --tavern-night:#21130d;
+  --tavern-wood:#402518;
+  --tavern-plank:#613b24;
+  --tavern-paper:#f2d8a2;
+  --tavern-paper-light:#fbebc8;
+  --tavern-ink:#2b1a10;
+  --tavern-muted:#d9c0a3;
+  --tavern-gold:#d4a54c;
+  --tavern-glow:#ffce79;
+  --tavern-line:#8f623b;
+  --tavern-green:#275c35;
+  --tavern-title:Georgia,'Palatino Linotype',serif;
+  --tavern-radius:12px;
+  --tavern-shadow:0 8px 26px #160b0966;
+}
+body.rduTavern,body.rduTavern.rduLounge {
+  --bg:var(--tavern-night); --surface:var(--tavern-wood); --surface2:var(--tavern-plank);
+  --primary:var(--tavern-glow); --line:var(--tavern-line); --text:var(--tavern-paper-light);
+  --ink:var(--tavern-night);--muted:var(--tavern-muted);--gold:var(--tavern-glow);
+  background:radial-gradient(ellipse at top,#654025 0%,#2d1a11 34rem,#21130d 70rem)!important;
+  color:var(--tavern-paper-light);
+  font-family:system-ui,sans-serif;
+  color-scheme:dark;
+}
+.rduTavern > main { width:min(100%,1100px); margin-inline:auto; min-width:0; }
+.rduTavern h1,.rduTavern h2,.rduTavern h3 { font-family:var(--tavern-title); letter-spacing:0; }
+.rduTavern a { color:var(--tavern-glow); }
+.rduTavern [hidden] { display:none!important; }
+.rduTavern :is(button,input,select,textarea,summary,a):focus-visible {outline:3px solid var(--tavern-glow);outline-offset:3px}
+.rduTavern :is(input,select,textarea) {
+  max-width:100%;border:1px solid var(--tavern-line);border-radius:7px;
+  color:var(--tavern-paper-light);background:#2a1910;
+}
+.rduTavern :is(input,textarea)::placeholder{color:#d5bb9d;opacity:1}
+.rduTavern :is(button,input,select){min-height:44px}
+.rduTavern button:not(.rduLoungeBrand,.aid-shelf-game) {
+  border-radius:8px;
+  border-color:var(--tavern-gold);
+  background:linear-gradient(#e0b668,#c58b43);
+  color:var(--tavern-ink);
+}
+.rduTavern button.secondary:not(.rduLoungeBrand,.aid-shelf-game) {
+  background:linear-gradient(#654129,#472a1b);
+  color:#fff0d3;
+  border-color:var(--tavern-line);
+}
+.rduTavern button[aria-pressed=true],.rduTavern button[data-feedback=ok] {
+  background:var(--tavern-green)!important;color:#fff6e3!important;
+  outline-color:#b2d194;
+}
+body.rduTavern.rduLounge > main > header {
+  background:#2f1a10!important;border:1px solid var(--tavern-gold);
+  box-shadow:0 3px 12px #14090599;
+}
+body.rduTavern.rduLounge .rduLoungeTop{max-width:1100px;margin:auto}
+body.rduTavern.rduLounge .rduLoungeTop .rduLoungeBrand {
+  font-family:var(--tavern-title);font-size:clamp(1rem,4vw,1.4rem);color:var(--tavern-glow);
+}
+body.rduTavern.rduLounge .rduLoungeBrand img {border:1px solid var(--tavern-gold);box-shadow:0 1px 6px #1a0c05}
+body.rduTavern.rduLounge .rduLoungeNav {
+  background:#2e1a11;border-top:1px solid var(--tavern-gold);
+  padding-inline:max(.35rem,env(safe-area-inset-left),calc((100vw - 760px)/2));
+}
+body.rduTavern.rduLounge .rduLoungeNav button { color:#f6dfb4;border:1px solid transparent; }
+body.rduTavern.rduLounge .rduLoungeNav [aria-current=page] { background:#624022!important;color:#fff0c8;border-color:var(--tavern-gold); }
+.rduTavern :is(.hero,.welcomeHero) {
+  background:linear-gradient(90deg,#26150ff7 15%,#352014cf 58%,#35201443),
+    var(--art-backgrounds-login-mobile) center right/auto 145% no-repeat,#402518;
+  border:1px solid var(--tavern-gold);
+  border-radius:var(--tavern-radius);
+  box-shadow:var(--tavern-shadow);
+  padding:clamp(.9rem,3.2vw,1.8rem);
+  color:var(--tavern-paper-light);
+}
+.rduTavern .welcomeHero h1,.rduTavern .hero h1{margin:.1rem 0;font-size:clamp(1.65rem,5vw,3.15rem)}
+.rduTavern .eyebrow {color:var(--tavern-glow);font-size:.7rem;font-weight:750;letter-spacing:.12em}
+body.rduTavern.rduLounge :is(.eventCard,.record,dialog,.v13featuredTable,.v12dateCard,.v12gameCard),
+.rduTavern :is(.eventCard,.record,dialog,#login,#publicEvents,#publicDiscord) {
+  background-color:var(--tavern-wood);color:var(--tavern-paper-light);
+  border-color:var(--tavern-line);border-radius:var(--tavern-radius);
+}
+body.rduTavern.rduLounge #v11HomeEvent :is(.eventCard,.v13featuredTable) {
+  border-color:var(--tavern-gold);
+  background:linear-gradient(90deg,#3e2519f7,#3e2519d9 62%,#3e251990),
+    var(--art-backgrounds-home-desktop) center right/cover,#402518;
+  box-shadow:var(--tavern-shadow);
+}
+.rduTavern #v11HomeEvent .v11eventTitle {color:#fff3d7;text-shadow:0 1px 4px #281508}
+.rduTavern .tavern-quick {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.4rem 0 .85rem;}
+.rduTavern .tavern-quick button {margin:0;min-width:0;min-height:50px;line-height:1.15;padding:.35rem;}
+.rduTavern .tavern-quick span {display:block;font-size:1.1rem;line-height:1.15;color:var(--tavern-glow)}
+.rduTavern #rduHomeChat {border-color:var(--tavern-line);background:#332015;}
+.rduTavern #rduHomeChat article {background:#51311e;border-color:#9b7048}
+.rduTavern #rduHomeChat article.rduChatOwn {background:#5c3b23;border-color:var(--tavern-gold)}
+.rduTavern #page-library .v12catalogGrid {grid-template-columns:repeat(auto-fill,minmax(min(8rem,100%),1fr));gap:.55rem}
+.rduTavern #page-library .v12gameCard{overflow:hidden;min-width:0}
+.rduTavern #page-library .v12gameCaption {color:#fff0ce;background:#3b2316;overflow-wrap:anywhere}
+.rduTavern #page-library .v14cardFacts {color:#e1c6a2}
+.rduTavern .player-aid {background:#392418;border-color:var(--tavern-gold);color:#fff0d3}
+.rduTavern .player-aid .aid-tool-grid button {background:linear-gradient(#6c472b,#472b1b);color:#fff0d3;border-color:#aa7548}
+.rduTavern .player-aid .aid-tool-icon {color:#ffce79}
+.rduTavern .player-aid .aid-shelf-results > ul {background:#2b1b12;border-color:#a26a3d}
+.rduTavern .player-aid .aid-shelf-results > ul > li {background:#593923;border-left-color:#d4a54c}
+.rduTavern .player-aid .aid-shelf-results > ul > li.aid-shelf-selected,.rduTavern .aid-shelf-pin {background:#ffd373;color:#241400}
+.rduTavern .player-aid .aid-shelf-matches button {background:#f9e8c8;color:#2b1a10;border-color:#d4a54c}
+.rduTavern .player-aid .aid-shelf-matches small {color:#49311e}
+.rduTavern .player-aid button.aid-mark-can-teach {background:#f2cc83;color:#2b1a10}
+.rduTavern .tavern-unlearned {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.1rem .75rem;align-items:center;
+  margin:.35rem 0 .75rem;padding:.7rem .8rem;border-radius:9px;
+  color:var(--tavern-ink);background:var(--tavern-paper);border:1px solid var(--tavern-gold);
+}
+.rduTavern .tavern-unlearned :is(h3,p){grid-column:1;margin:0;color:inherit}
+.rduTavern .tavern-unlearned button{grid-area:1/2/3/3;margin:0;max-width:11rem}
+.rduTavern .aid-teaching-list li {border-bottom-color:var(--tavern-line)}
+.rduTavern .player-aid .tavern-lesson-panel {background:#4b2e1e;border-color:#95633e}
+body.rduTavern .player-aid.aid-sheet-full {color:#2b1a10;background:#fff3d7}
+.rduTavern .aid-sheet-full :is(button,input){background:#fff8e8;color:#382510;border-color:#bd9670}
+.rduTavern .aid-sheet-full .aid-sheet-review {background:#386044;color:white}
+.rduTavern :is(dialog,.record,.view,.eventCard) {min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){
+  body.rduTavern > main{padding-left:max(.65rem,env(safe-area-inset-left));padding-right:max(.65rem,env(safe-area-inset-right))}
+  .rduTavern #page-library .v12catalogGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rduTavern :is(input,select,textarea){font-size:16px}
+  .rduTavern .tavern-unlearned button{max-width:9rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .rduTavern *, .rduTavern *::before,.rduTavern *::after{scroll-behavior:auto!important;animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+/* Home composition from the tavern mockup. All lettering and controls stay live. */
+.rduTavern .tavern-sign {
+  display:grid;justify-items:center;gap:.05rem;
+  margin:.1rem 0 .6rem;padding:.7rem .5rem .8rem;
+  color:#ffe4a7;text-align:center;
+  background:linear-gradient(90deg,#352014d9,#3920167d,#352014d9),
+    var(--art-backgrounds-home-desktop) center 20%/cover,#492717;
+  border:1px solid #c89546;border-radius:18px 18px 11px 11px;
+  box-shadow:inset 0 0 0 3px #462813,var(--tavern-shadow);
+}
+.rduTavern .tavern-sign h1{margin:0;font-size:clamp(1.65rem,6.2vw,3rem);line-height:1.05;text-shadow:0 2px 2px #2c1509}
+.rduTavern .tavern-sign span{background:#d9a451;color:#281609;padding:.12rem .65rem;border-radius:.22rem;font-family:var(--tavern-title);font-weight:700}
+.rduTavern .tavern-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rduTavern .tavern-quick button {
+  min-height:64px;border:1px solid var(--tavern-gold);
+  background:linear-gradient(160deg,#79502d,#4c2c1a 65%);
+  box-shadow:inset 0 0 0 2px #392011,0 3px 8px #180a067d;
+  font:700 clamp(.66rem,2.6vw,.95rem)/1.14 var(--tavern-title);
+}
+.rduTavern .tavern-quick span{font-size:1.45rem;margin-bottom:.15rem}
+.rduTavern .tavern-upcoming,
+body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) {
+  border:1px solid #cf9a50;color:var(--tavern-ink);
+  background:radial-gradient(ellipse at 48% 15%,#fff0cf,#f2d8a2 65%,#e1bc78);
+  border-radius:var(--tavern-radius);box-shadow:var(--tavern-shadow);
+}
+body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) {padding:clamp(.7rem,2vw,1.2rem);margin:0}
+.rduTavern #v11HomeEvent .v12featured :is(h3,p,small),
+.rduTavern #v11HomeEvent .eventCard.featured :is(h3,p,small){color:var(--tavern-ink);text-shadow:none}
+.rduTavern #v11HomeEvent .v12featured .v12kicker{color:#6b3518!important;font-weight:850}
+.rduTavern #v11HomeEvent :is(.v12featured,.eventCard.featured) [data-choice="Yes"],
+.rduTavern #v11HomeEvent :is(.v12featured,.eventCard.featured) .tavern-going {
+  background:#315f33!important;color:#fff8e9!important;border-color:#1d4224;
+}
+.rduTavern .tavern-upcoming{margin:.65rem 0 .85rem;padding:.65rem .7rem}
+.rduTavern .tavern-upcoming h2{font-size:clamp(1.25rem,4.8vw,1.8rem);margin:0 0 .4rem}
+.rduTavern .tavern-upcoming .v12carousel{display:grid;max-height:350px;overflow:auto;gap:.45rem;padding:.1rem;overscroll-behavior:contain}
+body.rduTavern.rduLounge .tavern-upcoming .v12dateCard{
+  width:100%;min-width:0;padding:.5rem;background:#fff0cb;color:var(--tavern-ink);border-color:#c08b47;box-shadow:none;
+}
+.rduTavern .tavern-upcoming .v12dateCard :is(p,h3,h4,small){color:var(--tavern-ink)}
+.rduTavern .tavern-upcoming :is(button,a):focus-visible,.rduTavern .tavern-unlearned button:focus-visible{outline-color:#422815}
+
+
+.rduTavern[data-tavern-room=home],.rduTavern [data-tavern-room=home]{--room:var(--art-backgrounds-home-mobile)}
+.rduTavern[data-tavern-room=events],.rduTavern [data-tavern-room=events]{--room:var(--art-backgrounds-events-mobile)}
+.rduTavern[data-tavern-room=library],.rduTavern [data-tavern-room=library]{--room:var(--art-backgrounds-library-mobile)}
+.rduTavern[data-tavern-room=player_aids],.rduTavern [data-tavern-room=player_aids]{--room:var(--art-backgrounds-player-aids-mobile)}
+.rduTavern[data-tavern-room=score_sheets],.rduTavern [data-tavern-room=score_sheets]{--room:var(--art-backgrounds-score-sheets-mobile)}
+.rduTavern[data-tavern-room=leaderboards],.rduTavern [data-tavern-room=leaderboards]{--room:var(--art-backgrounds-leaderboards-mobile)}
+.rduTavern[data-tavern-room=profiles],.rduTavern [data-tavern-room=profiles]{--room:var(--art-backgrounds-profiles-mobile)}
+.rduTavern[data-tavern-room=chat],.rduTavern [data-tavern-room=chat]{--room:var(--art-backgrounds-chat-mobile)}
+.rduTavern[data-tavern-room=achievements],.rduTavern [data-tavern-room=achievements]{--room:var(--art-backgrounds-achievements-mobile)}
+.rduTavern[data-tavern-room=unlearned],.rduTavern [data-tavern-room=unlearned]{--room:var(--art-backgrounds-unlearned-mobile)}
+.rduTavern:has(#login:not([hidden])),.rduTavern[data-tavern-room=login],.rduTavern [data-tavern-room=login]{--room:var(--art-backgrounds-login-mobile)}
+@media(min-width:768px),(orientation:landscape){.rduTavern[data-tavern-room=home],.rduTavern [data-tavern-room=home]{--room:var(--art-backgrounds-home-desktop)}
+.rduTavern[data-tavern-room=events],.rduTavern [data-tavern-room=events]{--room:var(--art-backgrounds-events-desktop)}
+.rduTavern[data-tavern-room=library],.rduTavern [data-tavern-room=library]{--room:var(--art-backgrounds-library-desktop)}
+.rduTavern[data-tavern-room=player_aids],.rduTavern [data-tavern-room=player_aids]{--room:var(--art-backgrounds-player-aids-desktop)}
+.rduTavern[data-tavern-room=score_sheets],.rduTavern [data-tavern-room=score_sheets]{--room:var(--art-backgrounds-score-sheets-desktop)}
+.rduTavern[data-tavern-room=leaderboards],.rduTavern [data-tavern-room=leaderboards]{--room:var(--art-backgrounds-leaderboards-desktop)}
+.rduTavern[data-tavern-room=profiles],.rduTavern [data-tavern-room=profiles]{--room:var(--art-backgrounds-profiles-desktop)}
+.rduTavern[data-tavern-room=chat],.rduTavern [data-tavern-room=chat]{--room:var(--art-backgrounds-chat-desktop)}
+.rduTavern[data-tavern-room=achievements],.rduTavern [data-tavern-room=achievements]{--room:var(--art-backgrounds-achievements-desktop)}
+.rduTavern[data-tavern-room=unlearned],.rduTavern [data-tavern-room=unlearned]{--room:var(--art-backgrounds-unlearned-desktop)}
+.rduTavern:has(#login:not([hidden])),.rduTavern[data-tavern-room=login],.rduTavern [data-tavern-room=login]{--room:var(--art-backgrounds-login-desktop)}}
+body.rduTavern,body.rduTavern.rduLounge{--tavern-paper:#ffe1a1;--tavern-ink:#321508;--tavern-gold:#f4b84d;background:var(--art-textures-walnut) 0 0/384px 256px repeat,#30170e!important;isolation:isolate}
+body.rduTavern::before{content:"";position:absolute;inset:0 0 auto;height:100svh;z-index:-1;pointer-events:none;background:linear-gradient(transparent 72%,#30170e),var(--room,var(--art-backgrounds-home-mobile)) center/cover no-repeat}
+.rduTavern>main{width:min(100%,1240px)}
+.rduTavern .tavern-sign{background:none;border:0;box-shadow:none;padding:0;margin:.5rem auto;width:min(72%,560px)}
+.rduTavern .tavern-sign img{display:block;width:100%;height:auto}
+.rduTavern .tavern-sign span{background:var(--art-decorations-parchment-banner) center/100% 100% no-repeat;padding:.45rem 1.2rem}
+.rduTavern .rduLoungeTop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;justify-items:center;gap:.35rem}
+body.rduTavern.rduLounge .rduLoungeBrand img{width:clamp(130px,43vw,235px);height:auto;border:0;box-shadow:none;border-radius:0}
+.rduTavern .rduLoungeTop button{position:relative}
+.rduTavern .rduLoungeTop button:not(.rduLoungeBrand) img{width:28px;height:28px;object-fit:contain}
+.rduTavern .tavern-alert-count{position:absolute;top:0;right:0;border-radius:1rem;padding:0 .3rem;background:#8a2021;color:white;font-size:.75rem}
+body.rduTavern.rduLounge .rduLoungeNav,body.rduTavern.rduLounge>main>header{background:var(--art-textures-navigation) center/512px 100% repeat-x,#30170e!important}
+body.rduTavern.rduLounge .rduLoungeNav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.rduTavern .rduLoungeNav button{min-width:0;padding-inline:2px}
+.rduTavern .rduLoungeNav small{overflow-wrap:anywhere}
+.rduTavern .rduLoungeNav img,.rduTavern img.aid-tool-icon{display:block;width:30px;height:30px;object-fit:contain;margin:auto}
+body.rduTavern.rduLounge .rduLoungeNav button[aria-current=page]{border-image:var(--art-frames-button-selected) 60 fill / 10px stretch}
+.rduTavern .tavern-quick button{border-image:var(--art-frames-nav-tile) 90 fill / 14px stretch;min-height:92px;padding:.45rem;color:#fff0cf}
+.rduTavern .tavern-quick img{display:block;width:clamp(38px,12vw,58px);height:auto;margin:0 auto .15rem}
+.rduTavern :is(#login,.tavern-upcoming,#v11HomeEvent .v12featured){border-image:var(--art-frames-parchment-panel) 112 fill / 22px stretch;background:var(--art-textures-parchment) 0 0/384px 256px repeat,#ffe1a1!important;color:#321508}
+.rduTavern :is(#login,.tavern-upcoming,#v11HomeEvent .v12featured) :is(h2,h3,p,label,small){color:#321508}
+.rduTavern :is(.tavern-upcoming h2,#v11HomeEvent .v12kicker){background:var(--art-decorations-parchment-banner) center/100% 100% no-repeat;padding:.4rem 1.25rem;text-align:center;color:#601c14!important}
+.rduTavern .tavern-upcoming{padding:.65rem .85rem}
+.rduTavern .tavern-upcoming .v12carousel{max-height:none}
+.rduTavern .tavern-upcoming .v12dateCard{border-image:var(--art-frames-event-card) 85 fill / 12px stretch;padding:.2rem;background:#ffe1a1!important}
+.rduTavern .tavern-event-row{display:grid;grid-template-columns:clamp(54px,16vw,96px) minmax(0,1fr) auto;align-items:center;text-align:left;column-gap:.5rem;width:100%}
+.rduTavern .tavern-event-row > img:first-child{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;grid-row:1 / span 5;border-radius:6px}
+.rduTavern .tavern-event-row > :not(img){grid-column:2}
+.rduTavern .tavern-event-row > img:last-child{grid-column:3;grid-row:1 / span 5;width:14px;height:18px;object-fit:contain}
+.rduTavern .v12art img{aspect-ratio:16/9;object-fit:cover}
+.rduTavern :is(.v12quick button[data-choice=Yes],.tavern-going){border-image:var(--art-frames-button-going) 80 fill / 16px stretch}
+.rduTavern .player-aid[open]{background:linear-gradient(#30170ec9,#30170ef2),var(--room) center/cover no-repeat,#30170e}
+.rduTavern #page-library{border-image:var(--art-frames-wood-panel) 106 fill / 18px stretch;padding:clamp(.75rem,2vw,1.5rem)}
+.rduTavern #page-library>h2{background:var(--art-decorations-wood-header) center left/min(100%,400px) 100% no-repeat;padding:.55rem 1rem}
+.rduTavern #page-library .v12gameCard{background:#30170e;border-color:#bd8d51}
+.rduTavern .tavern-unlearned{background:linear-gradient(#2f190fc4,#2f190fe6),var(--art-backgrounds-unlearned-mobile) center/cover no-repeat,#30170e;color:#fff0cf}
+@media(max-width:359px){.rduTavern .tavern-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:960px){
+.rduTavern #page-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.rduTavern #page-home>*{grid-column:1/-1}
+.rduTavern #page-home>#v11HomeEvent{grid-column:1;grid-row:2}
+.rduTavern #page-home>.tavern-quick{grid-column:1;grid-row:3}
+.rduTavern #page-home>.tavern-upcoming{grid-column:2;grid-row:2/span 2;margin:0}
+}
+
+
+.rduTavern .rduLoungeTop{grid-template-columns:44px minmax(0,1fr) auto}
+.rduTavern .rduLoungeTop .rduLoungeBrand{min-width:0;max-width:100%;padding-inline:0}
+.rduTavern .rduLoungeTop .rduLoungeBrand img{max-width:100%}
+.rduTavern .rduLoungeActions{min-width:0}
+.rduTavern .rduLoungeTop button:not(.rduLoungeBrand){padding-inline:6px}
+
+body.rduTavern.rduLounge .rduLoungeTop{display:grid!important;grid-template-columns:44px minmax(0,1fr) 92px;box-sizing:border-box;width:100%;gap:3px}
+body.rduTavern.rduLounge .rduLoungeActions{display:flex;gap:3px;max-width:100%}
+body.rduTavern.rduLounge .rduLoungeActions button{width:44px;min-width:44px;margin:0;padding:4px}
+
+.rduTavern .tavern-empty img{display:block;width:clamp(120px,22vw,180px);height:auto;margin:auto}
+.rduTavern .rduLoungeNav small{font-size:clamp(.59rem,2.55vw,.84rem);overflow-wrap:normal}
+.rduTavern .tavern-upcoming .v12dateCard{min-height:0;min-width:0}
+.rduTavern .tavern-upcoming .tavern-event-row{background:transparent;color:#321508;border:0;padding:.35rem}
+@media(min-width:768px){.rduTavern .tavern-unlearned{background:linear-gradient(#2f190fc4,#2f190fe6),var(--art-backgrounds-unlearned-desktop) center/cover no-repeat,#30170e}}
