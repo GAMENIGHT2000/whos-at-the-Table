@@ -136,7 +136,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
       const flags = getBadges(title,bggID);
       root.replaceChildren();
       for (const [visible,icon,label,style] of [
-        [flags.canTeach,'🎓','Can teach','teach'],
+        [flags.canTeach,'','Can teach','teach'],
         [flags.favorite,'♥','Favorited','favorite']
       ]) {
         if (!visible) continue;
@@ -145,6 +145,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
         badge.setAttribute('role','img');
         badge.setAttribute('aria-label',label);
         badge.title = label;
+        if (style === 'teach') badge.append(tavernImage('icons-states-can-teach',{lazy:true}));
         root.append(badge);
       }
       if (!flags.unplayed || markedPlayed.has(flags.gameID)) return;
@@ -214,7 +215,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
       summary.className='tavern-unlearned';
       const count=el('p','Loading unlearned games…');
       count.setAttribute('role','status');
-      summary.append(el('h3','Unlearned Games'),count);
+      summary.append(tavernImage('icons-unlearned-games',{lazy:true}),el('h3','Unlearned Games'),count);
       button('What Should I Learn?',()=>void switchMode('learn',true),summary);
       browse.before(summary);
       function updateUnlearned(){

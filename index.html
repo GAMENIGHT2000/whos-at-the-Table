@@ -2483,8 +2483,10 @@ function v12drawCatalog(){if(!w9role||!Array.isArray(libraryGames))return;const 
   const facts=[players?players+' players':'',meta.playMinutes?meta.playMinutes+' min':'',meta.difficulty?Number(meta.difficulty).toFixed(2)+'/5':''].filter(Boolean);
   if(facts.length)card.querySelector('.v12gameCaption').append(v11node('small',facts.join(' · '),'v14cardFacts'));
   v12libraryCards.append(card);
-}v12libraryStatus.textContent=matches.length+' matching games'+(matches.length>v12libraryLimit?' · showing '+v12libraryLimit:'');v12more.hidden=matches.length<=v12libraryLimit;}
-async function v12loadCatalog(){const epoch=w9epoch;try{const [lib]=await Promise.all([w9api('listGroupLibrary'),v12metadata(),v104getResources().catch(()=>({}))]);if(epoch!==w9epoch)return;libraryGames=lib.games;v12libraryFilters.refresh(libraryGames);v12drawCatalog();}catch(e){v12libraryStatus.textContent=e.message;}}
+}
+if(!matches.length&&libraryGames.length)v12libraryCards.append(tavernEmpty('no-results','No games match your search or filters.'));
+v12libraryStatus.textContent=matches.length+' matching games'+(matches.length>v12libraryLimit?' · showing '+v12libraryLimit:'');v12more.hidden=matches.length<=v12libraryLimit;}
+async function v12loadCatalog(){const epoch=w9epoch;try{const [lib]=await Promise.all([w9api('listGroupLibrary'),v12metadata(),v104getResources().catch(()=>({}))]);if(epoch!==w9epoch)return;libraryGames=lib.games;v12libraryFilters.refresh(libraryGames);v12drawCatalog();if(!libraryGames.length)v12libraryCards.append(tavernEmpty('no-games','The group library is empty.'));}catch(e){v12libraryStatus.textContent=e.message;}}
 const v12oldRenderLibrary=renderLibrary;renderLibrary=function(){v12oldRenderLibrary();v12drawCatalog();};$('librarySearch').addEventListener('input',()=>{v12libraryLimit=60;v12drawCatalog();});
 const v12oldReset=w9reset;w9reset=function(){v12oldReset();rduRecentlyPlayed.replaceChildren();rduRecapArchive.replaceChildren();void rduSetGameSection('library');v12selectedEvent='';v12pendingRSVP.clear();v12meta={};v12metaPromise=null;for(const input of Object.values(v12libraryFilters.inputs))input.value='';v12libraryCards.replaceChildren();$('v12EventDetail').replaceChildren();v12admin.replaceChildren();};
 
@@ -7131,7 +7133,7 @@ async function rduReadHomeChat(before='',forceBottom=false) {
       rduHistory.scrollTop+=rduHistory.scrollHeight-oldHeight;
     } else if (firstLoad || (signature!==rduHistorySignature && (forceBottom || rduHistory.scrollHeight-rduHistory.scrollTop-rduHistory.clientHeight<45))) {
       rduMessages.replaceChildren(...messages.map(rduChatBubble));
-      if (!messages.length) rduMessages.append(w9el('p','Start the conversation.'));
+      if (!messages.length) rduMessages.append(tavernEmpty('quiet-chat','Start the conversation.'));
       rduHistorySignature=signature;
       rduHistory.scrollTop=rduHistory.scrollHeight;
     } else {
@@ -7344,7 +7346,10 @@ const loungeRenderMore=v13moreRender;v13moreRender=function(...args){
  const result=loungeRenderMore.apply(this,args);
  const shortcuts=v11node('div',undefined,'rduLoungeShortcuts');
  for(const [label,target] of [['Log Game','log'],['Members','directory'],['Events','events'],['Game Library','library'],['Community Chat','chat'],['My Achievements','achievements'],['My Profile','profile']]){
-   shortcuts.append(v11btn(label,()=>w9show(target)));
+   const button=v11btn(label,()=>w9show(target));
+   const icon=({log:'games',directory:'members',events:'events',library:'games',chat:'chat',achievements:'achievements',profile:'profile'})[target];
+   button.prepend(tavernImage('icons-'+icon,{lazy:true}));
+   shortcuts.append(button);
  }
  shortcuts.append(v11btn('Player Aid',()=>rduOpenPlayerAid()));
  v13extra.prepend(shortcuts);
