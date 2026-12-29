@@ -364,7 +364,7 @@ body.rduTavern.rduLounge .rduLoungeActions button{width:44px;min-width:44px;marg
   object-fit:contain;
 }
 .rduTavern #leaderList .rduRelationshipMarker .rduRelationshipIcon {font-size:1.5rem}
-.rduTavern #leaderList .rduChampionshipCount {
+.rduTavern #leaderList .rduLeaderboardCount {
   position:absolute;
   inset:auto 0 0 auto;
   padding:1px 3px;
@@ -381,3 +381,45 @@ body.rduTavern.rduLounge .rduLoungeActions button{width:44px;min-width:44px;marg
   text-decoration:underline;
   text-underline-offset:.16em;
 }
+
+/* Both parchment event lists share a foreground, including legacy date labels. */
+.rduTavern :is(#eventsList,.tavern-upcoming) .v12dateCard {
+  background:#ffe1a1!important;
+  color:#321508;
+}
+.rduTavern :is(#eventsList,.tavern-upcoming) .v12dateOpen,
+.rduTavern :is(#eventsList,.tavern-upcoming) .v12dateOpen :is(strong,span,small,div),
+.rduTavern :is(#eventsList,.tavern-upcoming) .v12quickNote {
+  color:#321508!important;
+  text-shadow:none;
+}
+.rduTavern :is(#eventsList,.tavern-upcoming) .v12quick button:not([aria-pressed=true]),
+.rduTavern :is(#eventsList,.tavern-upcoming) .scheduled-event-actions button {
+  background:#f0d49d!important;
+  color:#321508!important;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.2;
+}
+.rduTavern :is(#eventsList,.tavern-upcoming) .v12dateOpen {
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+body.rduTavern.rduLounge[data-tavern-room=more] > main > header {
+  position:sticky;
+  top:env(safe-area-inset-top,0px);
+  z-index:20;
+}
+
+.rduTavern #leaderList .rduLeaderboardStat,
+.rduTavern #leaderList .rdu143StreakBadge > summary {
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  width:44px;
+  min-height:44px;
+  padding:0;
+  list-style:none;
+}
+.rduTavern #leaderList :is(.rduLeaderboardStat b,.rdu143StreakBadge .rduScoreArt) {margin:0}
+.rduTavern #leaderList .rdu143StreakBadge > summary::-webkit-details-marker {display:none}
