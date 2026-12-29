@@ -411,7 +411,6 @@ body.rduTavern.rduLounge[data-tavern-room=more] > main > header {
   z-index:20;
 }
 
-.rduTavern #leaderList .rduLeaderboardStat,
 .rduTavern #leaderList .rdu143StreakBadge > summary {
   position:relative;
   display:inline-grid;
@@ -421,7 +420,7 @@ body.rduTavern.rduLounge[data-tavern-room=more] > main > header {
   padding:0;
   list-style:none;
 }
-.rduTavern #leaderList :is(.rduLeaderboardStat b,.rdu143StreakBadge .rduScoreArt) {margin:0}
+.rduTavern #leaderList .rdu143StreakBadge .rduScoreArt {margin:0}
 .rduTavern #leaderList .rdu143StreakBadge > summary::-webkit-details-marker {display:none}
 
 .rduTavern :is(#eventsList,.tavern-upcoming) .v12dateCard > :is(.v12quickActions,.scheduled-event-actions) {

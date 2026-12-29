@@ -2206,17 +2206,8 @@ v101leaders=async function(){
       const label=player.rank==null?player.name:player.rank+'. '+player.name;
 const card=w9card(rows,label,'');
         const numbers=v11node('div',undefined,'rduScoreNumbers');
-      for(const [symbol,label,value] of [['▦','Plays',player.plays],['◆','Wins',player.wins],['■','Losses',player.losses]]){
-        const stat=v11node('span',undefined,'rduLeaderboardStat');
-        stat.setAttribute('role','img');
-        stat.setAttribute('aria-label',label+' '+value);
-        stat.title=label+' '+value;
-        const icon=v11node('b',symbol);
-        icon.setAttribute('aria-hidden','true');
-        const total=v11node('span',String(value),'rduLeaderboardCount');
-        total.setAttribute('aria-hidden','true');
-        stat.append(icon,total);
-        numbers.append(stat);
+      for(const [label,value] of [['Plays',player.plays],['Wins',player.wins],['Losses',player.losses]]){
+        numbers.append(v11node('span',label+' '+value));
       }
       card.append(numbers);
       card.classList.add('rdu143ScoreRow');
