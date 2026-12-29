@@ -1,7 +1,7 @@
 import {tavernImage} from './tavern-art.mjs';
 import {createSoundboard} from './soundboard.mjs?v=1';
 
-export function openPlayerAid({owner, roster, first, log, games, openGame, initialShelf, initialTool, teaching, shelfBadges, markShelfPlayed, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
+export function openPlayerAid({owner, roster, first, log, games, openGame, openLibrary, initialShelf, initialTool, teaching, shelfBadges, markShelfPlayed, saveResults, savedMessage, onScoresSubmitted, playerSelection, soundboardEditor=false}) {
   const prefix = 'rdu15:' + owner + ':';
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }
@@ -103,6 +103,7 @@ export function openPlayerAid({owner, roster, first, log, games, openGame, initi
   }
   async function shelves(restore) {
     screen('Games', false);
+    if (openLibrary) button('Game Library', () => { dialog.close(); openLibrary(); }, controls);
     const lessons = el('section');
     lessons.className = 'tavern-lesson-panel';
     lessons.hidden = true;

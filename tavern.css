@@ -274,3 +274,110 @@ body.rduTavern.rduLounge .rduLoungeActions button{width:44px;min-width:44px;marg
 .rduTavern .rduRetroScoreboard .rduScorePeriod{color:#fff0cf;border-bottom:1px solid #b58143}
 .rduTavern .rduRetroScoreboard .rduScoreNumbers b{color:#f4c76b}
 .rduTavern .rduScoreArt{image-rendering:auto}
+
+/* Event listings use parchment. Let the cards grow when the details wrap. */
+.rduTavern #eventsList .v12dateCard {
+  min-height:0;
+  height:auto;
+  color:#321508;
+}
+.rduTavern #eventsList .v12dateOpen {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.25rem;
+  padding:.6rem!important;
+  overflow-wrap:anywhere;
+  color:#321508!important;
+}
+.rduTavern #eventsList .v12dateOpen :is(strong,span,small),
+.rduTavern #eventsList .v12quickNote {
+  color:#321508;
+}
+.rduTavern #eventsList .v12dateOpen strong {
+  font-size:1rem;
+  line-height:1.25;
+  margin:0;
+}
+.rduTavern #eventsList .v12dateOpen img:first-child {
+  width:min(100%,10rem);
+  height:auto;
+  max-height:5rem;
+  object-fit:cover;
+}
+.rduTavern #eventsList .v12dateOpen img:last-child {align-self:flex-end}
+.rduTavern #eventsList .v12quick button:not([aria-pressed=true]) {
+  background:#f0d49d!important;
+  color:#321508!important;
+}
+.rduTavern #eventsList .v12quick button {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.2;
+}
+
+.rduTavern #page-more {color:#fff8eb}
+.rduTavern #page-more #v13MoreMenu button {
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  width:100%;
+  margin:0;
+  padding:.6rem .8rem;
+  background:#49301f!important;
+  color:#fff8eb!important;
+  border:1px solid #b58143;
+  border-radius:8px;
+  box-shadow:none;
+  font:700 1rem/1.25 system-ui,sans-serif;
+  white-space:normal;
+  text-align:center;
+}
+.rduTavern #page-more #v13MoreMenu button[hidden] {display:none!important}
+.rduTavern #page-more #v13MoreMenu button > div {color:inherit}
+.rduTavern #page-more #v13MoreMenu .tile > span,
+.rduTavern #page-more #v13MoreMenu .tile::after {display:none!important}
+
+.rduTavern #leaderList :is(.rduRelationshipMarker,.rduStandingsIcon) {
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  padding:0;
+  margin:0;
+  vertical-align:middle;
+  background:transparent!important;
+  border:1px solid transparent;
+  border-radius:6px;
+  box-shadow:none;
+  color:#fff8eb;
+}
+.rduTavern #leaderList :is(.rduRelationshipMarker,.rduStandingsIcon):hover,
+.rduTavern #leaderList .rduStandingsIcon[aria-pressed=true] {border-color:#f4c76b}
+.rduTavern #leaderList :is(.rduRelationshipMarker img,.rduStandingsIcon img) {
+  width:27px;
+  height:27px;
+  margin:0;
+  object-fit:contain;
+}
+.rduTavern #leaderList .rduRelationshipMarker .rduRelationshipIcon {font-size:1.5rem}
+.rduTavern #leaderList .rduChampionshipCount {
+  position:absolute;
+  inset:auto 0 0 auto;
+  padding:1px 3px;
+  border-radius:4px;
+  background:#30170e;
+  color:#fff8eb;
+  font-size:.7rem;
+}
+.rduTavern #leaderList .rduLeaderboardPlayer {
+  background:none;
+  color:#fff8eb;
+  border:0;
+  padding:0 .25rem;
+  text-decoration:underline;
+  text-underline-offset:.16em;
+}
