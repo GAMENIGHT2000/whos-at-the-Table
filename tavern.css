@@ -443,3 +443,10 @@ body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) :is
 body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) :is([data-choice="Yes"][aria-pressed=true],.tavern-going) {background:#b6d59b!important}
 body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) [data-choice="Maybe"][aria-pressed=true] {background:#f4c76b!important}
 body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) [data-choice="No"][aria-pressed=true] {background:#f0afa1!important}
+
+.rduTavern #v11HomeEvent .v12featured .v12quickNote {
+  min-height:1.25em;
+  color:#321508;
+  font-size:.82rem;
+  font-weight:650;
+}
