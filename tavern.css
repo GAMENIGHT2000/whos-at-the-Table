@@ -434,3 +434,12 @@ body.rduTavern.rduLounge[data-tavern-room=more] > main > header {
   min-height:clamp(174px,52vw,224px);
   height:auto;
 }
+
+body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) :is([data-choice],.tavern-going) {
+  color:#000!important;
+  background:#f0d49d!important;
+  border-image:none;
+}
+body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) :is([data-choice="Yes"][aria-pressed=true],.tavern-going) {background:#b6d59b!important}
+body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) [data-choice="Maybe"][aria-pressed=true] {background:#f4c76b!important}
+body.rduTavern.rduLounge #v11HomeEvent :is(.v12featured,.eventCard.featured) [data-choice="No"][aria-pressed=true] {background:#f0afa1!important}
